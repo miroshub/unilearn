@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@clerk/react';
 import { callApi } from './api.js';
 
-// show a before or after value as short text, so {"role":"student"} becomes role: student
+// show a before or after value as short text
 function describe(value) {
   if (value === null || value === undefined) {
     return '—';
@@ -10,13 +10,13 @@ function describe(value) {
   return Object.entries(value).map(([name, field]) => `${name}: ${field}`).join(', ');
 }
 
-// admin: read only table of the newest audit log entries
+// read only table of the newest audit log entries
 function AuditLog() {
   const { getToken } = useAuth();
   const [entries, setEntries] = useState([]);
   const [problem, setProblem] = useState(null);
 
-  // load the entries once when the tab opens
+  // load the entries when the tab opens
   useEffect(() => {
     callApi(getToken, '/api/audit-logs').then(setEntries).catch((err) => setProblem(err.message));
   }, [getToken]);

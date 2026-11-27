@@ -1,12 +1,11 @@
-// connects the server to mongodb atlas and sets the mongoose safety options
+// connects to the database
 const mongoose = require('mongoose');
 const { logInfo } = require('./logger');
 
-// load every model so mongoose makes the 8 collections in atlas when it starts
-// (each schema sets strict: 'throw' itself, look at the security 7.2.3 / 7.3.4 tag in models/)
+// load every model so the collections exist
 require('./models');
 
-// open the connection to atlas, or stop with a clear message if it fails
+// connect or stop with a clear message
 async function connectToDatabase() {
   const uri = process.env.MONGODB_URI;
   if (!uri) {
@@ -14,9 +13,9 @@ async function connectToDatabase() {
   }
 
   await mongoose.connect(uri, {
-    // security 7.3.2: the app's database user can only use this one database (OWASP A01)
+    // the app database user can only use this one database
     dbName: 'unilearn',
-    // security 7.3.3: the connection to atlas is encrypted (OWASP A02)
+    // the connection to the database is encrypted
     tls: true,
   });
 

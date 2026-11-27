@@ -1,4 +1,4 @@
-// assignments and exams of one course (/api/courses/:courseId/assignments). instructors add them to their own courses
+// assignments and exams of one course
 const express = require('express');
 const { Assignment, Submission, Grade } = require('../models');
 const { requireSignIn, requireRole } = require('../middleware/auth');
@@ -7,7 +7,7 @@ const { requireOwnCourse } = require('../access');
 const { receiptFor, isGradeSignatureValid } = require('../pki');
 const { logInfo } = require('../logger');
 
-// mergeParams lets this router read :courseId from the address its mounted on (app.js)
+// lets this router read the course id
 const router = express.Router({ mergeParams: true });
 
 // only the fields the pages need
@@ -21,9 +21,8 @@ function toPublicAssignment(assignment) {
   };
 }
 
-// GET: the course assignments and exams, sorted by deadline
-// security 7.2.1 / 7.2.2: signed in, any role, and only if the course is the user's own (OWASP A01, A07)
-// admins can read them too (they need them for the read only grade view)
+// list the course assignments by deadline
+// any signed in role but only for their own course
 router.get('/', requireSignIn, requireRole('admin', 'instructor', 'student'), requireOwnCourse, async (req, res) => {
   const assignments = await Assignment.find({ courseId: req.course._id }).sort({ dueAt: 1 });
   const list = assignments.map(toPublicAssignment);
@@ -33,9 +32,7 @@ router.get('/', requireSignIn, requireRole('admin', 'instructor', 'student'), re
   res.json(list);
 });
 
-// security 7.2.2: a student only gets their own work and grade, both searches use their own id (OWASP A01)
-// adds to each assignment: their submission (id, time, fingerprint, signed receipt), their score with its
-// signature check, and if its graded (graded means locked, D21)
+// a student only gets their own work and grade
 async function addMyWork(student, list) {
   const assignmentIds = list.map((item) => item.id);
   const submissions = await Submission.find({ studentId: student._id, assignmentId: { $in: assignmentIds } });
@@ -52,14 +49,12 @@ async function addMyWork(student, list) {
   }
 }
 
-// POST: add an assignment or exam to the course
-// security 7.2.2: signed in, instructor, and instructor of this exact course (OWASP A01, proposal §4)
-// admins cant add assignments, in §4 thats only the instructor's job
+// add an assignment or exam
+// only an instructor of this course can add one
 router.post('/', requireSignIn, requireRole('instructor'), requireOwnCourse,
   allowFields('title', 'type', 'dueAt', 'maxScore'), async (req, res) => {
     const { title, type, dueAt, maxScore } = req.body;
-    // courseId comes from the checked course, never from the request body
-    // mongoose checks the rest: title length, type is "assignment" or "exam", a real date, maxScore from 1 to 1000
+    // the course id comes from the checked course and not the request
     const assignment = await Assignment.create({ courseId: req.course._id, title, type, dueAt, maxScore });
     logInfo('Assignment created', { actorId: req.user.id, courseId: req.course.id, assignmentId: assignment.id });
     res.status(201).json(toPublicAssignment(assignment));

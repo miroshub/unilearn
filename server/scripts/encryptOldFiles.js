@@ -1,18 +1,16 @@
-// one off: protects the PDFs that were uploaded before encryption and signatures existed (DECISIONS D38, D40)
-// for every submission and material without a fingerprint: fingerprint it, encrypt it with a new session key,
-// and sign its receipt (for submissions). safe to run twice because records that already have a fingerprint get skipped
-// usage: npm run encrypt-old-files --prefix server
+// one off script that encrypts and signs PDFs uploaded before encryption existed
+// usage npm run encrypt-old-files --prefix server
 const mongoose = require('mongoose');
 const { connectToDatabase } = require('../db');
 const { Submission, Material } = require('../models');
 const { getMasterKey, storePdf } = require('../fileCrypto');
 const { loadSigningIdentity, signText, receiptText } = require('../pki');
 
-// protect every record of one model (Submission or Material) that isnt encrypted yet, returns how many
+// protect every record that is not encrypted yet
 async function protectAll(Model) {
   const oldRecords = await Model.find({ fileSha256: { $exists: false } }).select('+file');
   for (const record of oldRecords) {
-    // record.file is still the plain PDF here
+    // the file is still the plain PDF here
     storePdf(record, record.file);
     if (Model === Submission) {
       record.receiptSignature = signText(receiptText(record));
@@ -22,7 +20,7 @@ async function protectAll(Model) {
   return oldRecords.length;
 }
 
-// check the key and certificates, connect, protect both collections and report
+// check the keys then protect both collections
 async function encryptOldFiles() {
   getMasterKey();
   loadSigningIdentity();

@@ -8,14 +8,14 @@
 
 | ID | Feature | Attack it stops | File:line |
 |---|---|---|---|
-| 7.2.9 ➕ | SHA-256 fingerprint on every PDF | "That's not the file I handed in", files changed after upload | `server/fileCrypto.js:11` |
-| 7.3.7 ➕ | PDFs encrypted by the app (AES-256-GCM) | Reading student work from a leaked DB, backup or DB admin | `server/fileCrypto.js:54` |
-| 7.3.10 ➕ | Session key generation: a new AES key per file, wrapped by the master key | One leaked key opening every file | `server/fileCrypto.js:51` |
-| 7.3.8 ➕ | Digital signatures (RSA-PSS) on receipts and grades | Grades edited in the DB; the university denying it received a file | `server/pki.js:54` |
-| 7.3.9 ➕ | Own PKI: Root CA → X.509 signing certificate, checked at startup | Fake, expired or mismatched certificate/key | `server/pki.js:15` |
-| 7.1.3 | Clerk's signed session token (RSA), checked on every call | Forged or edited sign-in tokens | `server/middleware/auth.js:10` |
+| 7.2.9 ➕ | SHA-256 fingerprint on every PDF | "That's not the file I handed in", files changed after upload | `server/fileCrypto.js:10` |
+| 7.3.7 ➕ | PDFs encrypted by the app (AES-256-GCM) | Reading student work from a leaked DB, backup or DB admin | `server/fileCrypto.js:46` |
+| 7.3.10 ➕ | Session key generation: a new AES key per file, wrapped by the master key | One leaked key opening every file | `server/fileCrypto.js:45` |
+| 7.3.8 ➕ | Digital signatures (RSA-PSS) on receipts and grades | Grades edited in the DB; the university denying it received a file | `server/pki.js:49` |
+| 7.3.9 ➕ | Own PKI: Root CA → X.509 signing certificate, checked at startup | Fake, expired or mismatched certificate/key | `server/pki.js:13` |
+| 7.1.3 | Clerk's signed session token (RSA), checked on every call | Forged or edited sign-in tokens | `server/middleware/auth.js:8` |
 | 7.1.2 | HTTPS: TLS 1.2+, X.509 certificates, ECDHE session keys | Eavesdropping, fake website (man-in-the-middle) | Cloudflare + Render (SETUP_GUIDE 7.5) |
-| 7.3.3 | Atlas TLS + disk encryption | Reading data on the wire or from stolen disks | `server/db.js:20` |
+| 7.3.3 | Atlas TLS + disk encryption | Reading data on the wire or from stolen disks | `server/db.js:19` |
 | — | Passwords stored as hashes by Clerk, never by us | Password theft from our database | Clerk (D3) |
 
 ➕ = extra, beyond the proposal (DECISIONS D38, D40).
@@ -57,7 +57,7 @@ Every uploaded PDF gets a **SHA-256 fingerprint**: 64 hex characters, always the
 4. The student can check their own copy: `Get-FileHash file.pdf` in PowerShell gives the same 64 characters.
 
 ### 📍 Where
-`server/fileCrypto.js:14`
+`server/fileCrypto.js:11`
 ```js
 function fingerprint(buffer) {
   return crypto.createHash('sha256').update(buffer).digest('hex');
@@ -84,7 +84,7 @@ Atlas disk encryption only helps if someone steals a physical disk. It does **no
 - The record's own ID goes into the tag ("additional data"). Copying one student's encrypted file into another record makes the check fail.
 
 ### 📍 Where
-`server/fileCrypto.js:31`
+`server/fileCrypto.js:26`
 ```js
 function aesGcmEncrypt(key, plainBuffer, label) {
   const iv = crypto.randomBytes(IV_BYTES);
@@ -121,12 +121,12 @@ With one key for everything, a single leaked key opens **every** file, and a lot
 - **Easier rotation:** changing the master key would only mean re-wrapping the small keys, not re-encrypting the PDFs.
 
 ### 📍 Where
-`server/fileCrypto.js:57`
+`server/fileCrypto.js:47`
 ```js
 function encryptFile(plainBuffer, recordId) {
   const sessionKey = crypto.randomBytes(KEY_BYTES);
   const file = aesGcmEncrypt(sessionKey, plainBuffer, recordId);
-  // key wrapping: the session key is saved but only locked with the master key
+  // the file key is saved locked with the master key which is never in the database
   const wrappedKey = aesGcmEncrypt(getMasterKey(), sessionKey, recordId);
   return { file, wrappedKey };
 }
@@ -180,18 +180,18 @@ Exactly slide 16 ("Signing messages with RSA"):
 - **Properties (slides 13–14):** authenticity (only UniLearn has the private key), integrity (one changed character breaks it), non-repudiation (UniLearn can't deny issuing the receipt).
 
 ### 📍 Where
-`server/pki.js:57`
+`server/pki.js:50`
 ```js
 function signText(text) {
   return crypto.sign('sha256', Buffer.from(text), { key: getIdentity().privateKey, ...SIGN_OPTIONS })
     .toString('base64');
 }
 ```
-`server/routes/grades.js:96`
+`server/routes/grades.js:92`
 ```js
 grade.signature = signText(gradeText(grade));
 ```
-`client/src/api.js:52` (in the browser)
+`client/src/api.js:49` (in the browser)
 ```js
 const publicKey = await crypto.subtle.importKey('spki', base64ToBytes(publicKeySpki),
   { name: 'RSA-PSS', hash: 'SHA-256' }, false, ['verify']);
@@ -232,7 +232,7 @@ At startup the server checks the certificate exactly as slide 40 says, and **ref
 All four bad cases above were tested and refused. `GET /api/pki` gives the certificates and public key to signed-in users, so anyone can check a signature.
 
 ### 📍 Where
-`server/pki.js:29`
+`server/pki.js:24`
 ```js
 if (!rootCa.ca || !rootCa.verify(rootCa.publicKey)) { throw … }
 if (signingCert.ca || !signingCert.checkIssued(rootCa) || !signingCert.verify(rootCa.publicKey)) { throw … }

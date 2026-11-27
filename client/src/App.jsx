@@ -2,11 +2,10 @@ import { Show, SignIn, SignUp, SignOutButton, useUser } from '@clerk/react';
 import HomePage from './HomePage.jsx';
 import { PrivacyNotice, SecurityTips, InfoLinks } from './InfoPages.jsx';
 
-// true if the person came here by clicking the link in their invite email
+// true if the person opened an invite link
 const cameFromInvitation = new URLSearchParams(window.location.search).has('__clerk_ticket');
 
-// someone is already signed in (like the admin) and opened an invite link in the same browser
-// signing out brings them back to the same link so the sign up box shows for the invite
+// if someone is already signed in and opens an invite link sign them out so the sign up box shows
 function InvitationWhileSignedIn() {
   const { user } = useUser();
   return (
@@ -23,9 +22,9 @@ function InvitationWhileSignedIn() {
   );
 }
 
-// main page: the public info pages by address, otherwise the sign in box for visitors and the home page for signed in users
+// shows the info pages or the sign in box or the home page
 function App() {
-  // the 2 public pages (express sends the react page for every address so these work as normal links)
+  // the two public pages
   if (window.location.pathname === '/privacy') {
     return <div className="container py-5"><PrivacyNotice /></div>;
   }
@@ -38,8 +37,8 @@ function App() {
       <Show when="signed-out">
         <h1 className="text-center mb-4">UniLearn</h1>
         <div className="d-flex justify-content-center">
-          {/* there is no public sign up, the sign up box only shows for invited people (7.5.4) */}
-          {/* after sign up go to "/" without the invite code so the new user lands on their home page */}
+          {/* the sign up box only shows for invited people */}
+          {/* after sign up go to the home page */}
           {cameFromInvitation ? <SignUp routing="hash" forceRedirectUrl="/" /> : <SignIn routing="hash" />}
         </div>
         <InfoLinks />

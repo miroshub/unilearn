@@ -4,19 +4,19 @@ import { callApi } from './api.js';
 import AssignmentsSection from './AssignmentsSection.jsx';
 import MaterialsSection from './MaterialsSection.jsx';
 
-// instructor and student dashboard "my courses", the server only sends this user's own courses
+// my courses page and the server only sends the user own courses
 function MyCourses({ me }) {
   const { getToken } = useAuth();
   const [courses, setCourses] = useState(null);
   const [selected, setSelected] = useState(null);
   const [problem, setProblem] = useState(null);
 
-  // load the user's own courses once when the page opens
+  // load the user courses
   useEffect(() => {
     callApi(getToken, '/api/courses').then(setCourses).catch((err) => setProblem(err.message));
   }, [getToken]);
 
-  // open one course (the server checks again that its one of the user's own)
+  // open one course
   async function openCourse(courseId) {
     setProblem(null);
     try {
@@ -33,7 +33,7 @@ function MyCourses({ me }) {
     return <p>Loading…</p>;
   }
 
-  // one course opened: its instructors, and the class list for instructors
+  // one open course with its instructors and class list
   if (selected) {
     return (
       <div>
@@ -42,7 +42,7 @@ function MyCourses({ me }) {
         <p className="text-muted">
           {selected.term} · Taught by {selected.instructors.map((instructor) => instructor.name).join(', ') || '—'}
         </p>
-        {/* security 7.1.5: only instructors see the class list, the server doesnt even send it to students (OWASP A01) */}
+        {/* only instructors get the class list from the server */}
         {me.role === 'instructor' && selected.students && (
           <>
             <h3 className="h6">Students ({selected.students.length})</h3>
@@ -77,7 +77,7 @@ function MyCourses({ me }) {
         </p>
       )}
       <div className="list-group">
-        {/* security 7.1.1: react shows course names as plain text, never as html (OWASP A03) */}
+        {/* react shows course names as plain text so scripts cannot run */}
         {courses.map((course) => (
           <button key={course.id} className="list-group-item list-group-item-action" onClick={() => openCourse(course.id)}>
             <strong>{course.code}</strong> — {course.title}

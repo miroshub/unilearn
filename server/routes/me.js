@@ -1,5 +1,4 @@
-// "who am i?": tells the react app the signed in user's name and role,
-// and lets every user download all the personal data unilearn has about them (GDPR, D22)
+// tells the app who is signed in and lets users download their data
 const express = require('express');
 const { Course, Enrollment, Submission, Grade } = require('../models');
 const { requireSignIn } = require('../middleware/auth');
@@ -7,14 +6,12 @@ const { logInfo } = require('../logger');
 
 const router = express.Router();
 
-// GET /api/me: only the fields the page needs (never the whole user document)
+// only the fields the page needs
 router.get('/', requireSignIn, (req, res) => {
   res.json({ id: req.user.id, name: req.user.name, role: req.user.role });
 });
 
-// security 7.3.5: GDPR right of access, "download my data" (OWASP A01, D22)
-// GET /api/me/data. every search uses req.user (from the sign in check) and never an id from the browser,
-// so a user can only ever download their own data. PDF bytes are left out (students download those per assignment)
+// download my data only uses the signed in user so nobody gets someone else data
 router.get('/data', requireSignIn, async (req, res) => {
   const user = req.user;
   const enrollments = await Enrollment.find({ studentId: user._id }).populate('courseId', 'code title term');

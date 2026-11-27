@@ -1,23 +1,18 @@
-// unilearn certificates and digital signatures (DECISIONS D40)
-// the server signs submission receipts and grades with its private RSA key. anyone can check
-// a signature with the public key in the signing certificate, which the unilearn root CA issued
+// certificates and digital signatures
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { logWarning } = require('./logger');
 
-// RSA-PSS with SHA-256: the modern RSA signature scheme (random padding). salt is 32 bytes which is the SHA-256 length
+// RSA PSS signatures with SHA256
 const SIGN_OPTIONS = { padding: crypto.constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 };
 
-// loadSigningIdentity() fills this in once when the server starts
+// filled in when the server starts
 let identity = null;
 
-// security 7.3.9: certificate check when the server starts, like in lecture 8 "How to verify a certificate" (OWASP A02)
-// 1) the root CA is a real CA and signed itself, 2) the signing certificate was issued and signed by
-// our root CA, 3) neither certificate is expired or not valid yet, 4) the private key in the settings
-// belongs to the signing certificate. if any of these fail the server stops (fail closed)
+// check the certificates and key on start and stop the server if anything is wrong
 function loadSigningIdentity() {
-  // where the 2 public certificates are (made once by scripts/make-pki.sh). PKI_FOLDER is only for tests
+  // where the public certificates are
   const pkiFolder = process.env.PKI_FOLDER || path.join(__dirname, 'pki');
   if (!fs.existsSync(path.join(pkiFolder, 'unilearn-signing.crt'))) {
     throw new Error('No UniLearn certificates found in server/pki. Make them with server/scripts/make-pki.sh (SETUP_GUIDE 6.10).');
@@ -46,20 +41,17 @@ function loadSigningIdentity() {
   return identity;
 }
 
-// the loaded identity (loads it the first time its used, like in scripts)
+// load the identity the first time it is used
 function getIdentity() {
   return identity || loadSigningIdentity();
 }
 
-// security 7.3.8: digital signature, hash the text with SHA-256 then sign the hash with our private key (OWASP A08)
-// only the unilearn server has the private key so only it can make a valid signature (authenticity),
-// and changing even one character of the text breaks the signature (integrity)
+// sign text with our private key so only our server can make the signature
 function signText(text) {
   return crypto.sign('sha256', Buffer.from(text), { key: getIdentity().privateKey, ...SIGN_OPTIONS }).toString('base64');
 }
 
-// security 7.3.8: check a signature with the public key from the signing certificate (OWASP A08)
-// returns false (never throws) for a missing, broken or wrong signature
+// check a signature with the public key and return false if it is wrong
 function verifyText(text, signatureBase64) {
   if (!signatureBase64) {
     return false;
@@ -72,7 +64,7 @@ function verifyText(text, signatureBase64) {
   }
 }
 
-// the exact text that gets signed for a submission receipt (one fact per line so its easy to read)
+// the text that gets signed for a receipt
 function receiptText(submission) {
   return [
     'UniLearn submission receipt',
@@ -84,7 +76,7 @@ function receiptText(submission) {
   ].join('\n');
 }
 
-// the exact text that gets signed for a grade
+// the text that gets signed for a grade
 function gradeText(grade) {
   return [
     'UniLearn grade',
@@ -97,9 +89,7 @@ function gradeText(grade) {
   ].join('\n');
 }
 
-// security 7.3.8: every time a grade is shown its signature gets checked again (OWASP A08, A09)
-// a score changed straight in the database (not through unilearn) wont match its signature anymore:
-// the page shows a warning and the render log gets a WARN line for us to look into
+// check a grade signature every time it is shown and log a warning if it fails
 function isGradeSignatureValid(grade) {
   const valid = verifyText(gradeText(grade), grade.signature);
   if (!valid) {
@@ -108,8 +98,8 @@ function isGradeSignatureValid(grade) {
   return valid;
 }
 
-// a student's signed receipt the way its sent to the browser: the text, the signature and the server's own check of it
-// null for a file uploaded before signatures existed (until scripts/encryptOldFiles.js signs it)
+// a signed receipt with the server check of it
+// null for old files with no signature yet
 function receiptFor(submission) {
   if (!submission.receiptSignature) {
     return null;
@@ -118,7 +108,7 @@ function receiptFor(submission) {
   return { text, signature: submission.receiptSignature, signatureValid: verifyText(text, submission.receiptSignature) };
 }
 
-// the public stuff the browser needs to check a signature itself: certificates and the public key
+// what the browser needs to check a signature itself
 function publicCertificateInfo() {
   const { rootCa, signingCert } = getIdentity();
   return {
@@ -137,7 +127,7 @@ function publicCertificateInfo() {
       fingerprintSha256: rootCa.fingerprint256,
       pem: rootCa.toString(),
     },
-    // the public key in SPKI form, which web crypto in the browser can import
+    // the public key in a form the browser can import
     publicKeySpki: signingCert.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
     algorithm: 'RSA-PSS with SHA-256, salt length 32',
   };

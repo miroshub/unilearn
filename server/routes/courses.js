@@ -1,4 +1,4 @@
-// courses: admins make them, add instructors and enrol students, everyone only sees their own courses
+// courses and who teaches and takes them
 const express = require('express');
 const { Course, Enrollment, User } = require('../models');
 const { requireSignIn, requireRole, refuse } = require('../middleware/auth');
@@ -8,13 +8,13 @@ const { logInfo } = require('../logger');
 
 const router = express.Router();
 
-// all 3 roles can use the read routes, each one only gets its own courses (see below)
+// all roles can read but each one only gets its own courses
 const ALL_ROLES = ['admin', 'instructor', 'student'];
 
-// security 7.2.1: every route in this file needs a signed in active user (OWASP A07)
+// every route needs a signed in active user
 router.use(requireSignIn);
 
-// the short version of a course used in lists (only instructor names, no emails)
+// short version of a course for lists
 function toCourseSummary(course) {
   return {
     id: course.id,
@@ -25,8 +25,7 @@ function toCourseSummary(course) {
   };
 }
 
-// security 7.2.2: ownership is built into the search so each role only finds its own courses (OWASP A01)
-// admins get all courses, instructors the courses they teach, students the courses theyre enrolled in
+// each role only finds its own courses
 async function findOwnCourses(user) {
   if (user.role === 'admin') {
     return Course.find();
@@ -38,7 +37,7 @@ async function findOwnCourses(user) {
   return Course.find({ _id: { $in: enrollments.map((enrollment) => enrollment.courseId) } });
 }
 
-// find the course named in the address (/api/courses/:id) or send 404
+// find the course or send not found
 async function findCourse(req, res) {
   const course = await Course.findById(req.params.id);
   if (!course) {
@@ -47,7 +46,7 @@ async function findCourse(req, res) {
   return course;
 }
 
-// find an active user with the given role (used before adding an instructor or a student)
+// find an active user with this role
 async function findActiveUser(userId, role) {
   const user = await User.findById(userId);
   if (!user || user.role !== role || user.status !== 'active') {
@@ -56,12 +55,12 @@ async function findActiveUser(userId, role) {
   return user;
 }
 
-// send back one course: instructors for everyone, the student list only for admins and instructors
+// send one course
 async function sendCourseDetail(req, res, course) {
   await course.populate('instructorIds', 'name');
   const detail = toCourseSummary(course);
 
-  // security 7.3.5: students dont get the class list (other students names and emails) (OWASP A02)
+  // students do not get the class list
   if (req.user.role !== 'student') {
     const enrollments = await Enrollment.find({ courseId: course._id })
       .populate('studentId', 'name email studentNumber status');
@@ -79,31 +78,31 @@ async function sendCourseDetail(req, res, course) {
   res.json(detail);
 }
 
-// GET /api/courses: the signed in user's own courses
+// list the user own courses
 router.get('/', requireRole(...ALL_ROLES), async (req, res) => {
   const courses = await findOwnCourses(req.user);
-  // fill in the instructor names then sort by term (newest first) and code
+  // add instructor names and sort
   await Course.populate(courses, { path: 'instructorIds', select: 'name' });
   courses.sort((a, b) => b.term.localeCompare(a.term) || a.code.localeCompare(b.code));
   res.json(courses.map(toCourseSummary));
 });
 
-// GET /api/courses/:id: one course if its one of the user's own
+// get one course
 router.get('/:id', requireRole(...ALL_ROLES), async (req, res) => {
   const course = await findCourse(req, res);
   if (!course) {
     return;
   }
-  // security 7.2.2: ownership check, a student or instructor cant open someone else's course (OWASP A01)
+  // nobody can open a course that is not theirs
   if (!(await canSeeCourse(req.user, course))) {
     return refuse(req, res, 403, 'NOT_YOUR_COURSE', 'You are not allowed to see this course.');
   }
   await sendCourseDetail(req, res, course);
 });
 
-// security 7.2.2: everything below changes courses so its admins only (OWASP A01, proposal §4)
+// only admins can change courses
 
-// POST /api/courses: make a course (mongoose checks the lengths, a duplicate code gets 409)
+// make a course
 router.post('/', requireRole('admin'), allowFields('code', 'title', 'term'), async (req, res) => {
   const { code, title, term } = req.body;
   const course = await Course.create({ code, title, term });
@@ -112,25 +111,25 @@ router.post('/', requireRole('admin'), allowFields('code', 'title', 'term'), asy
   await sendCourseDetail(req, res, course);
 });
 
-// POST /api/courses/:id/instructors: add an instructor to the course
+// add an instructor
 router.post('/:id/instructors', requireRole('admin'), allowFields('instructorId'), async (req, res) => {
   const course = await findCourse(req, res);
   if (!course) {
     return;
   }
-  // only a real active instructor can be added (not a student or a made up id)
+  // only a real active instructor can be added
   const instructor = await findActiveUser(req.body.instructorId, 'instructor');
   if (!instructor) {
     return res.status(400).json({ error: 'Choose an active instructor.' });
   }
-  // addToSet only adds the id if its not in the list already
+  // only adds the id if it is not there already
   course.instructorIds.addToSet(instructor._id);
   await course.save();
   logInfo('Instructor assigned', { actorId: req.user.id, courseId: course.id, instructorId: instructor.id });
   await sendCourseDetail(req, res, course);
 });
 
-// DELETE /api/courses/:id/instructors/:userId: remove an instructor from the course
+// remove an instructor
 router.delete('/:id/instructors/:userId', requireRole('admin'), async (req, res) => {
   const course = await findCourse(req, res);
   if (!course) {
@@ -142,7 +141,7 @@ router.delete('/:id/instructors/:userId', requireRole('admin'), async (req, res)
   await sendCourseDetail(req, res, course);
 });
 
-// POST /api/courses/:id/enrollments: enrol a student (students cant enrol themselves, D5)
+// enrol a student
 router.post('/:id/enrollments', requireRole('admin'), allowFields('studentId'), async (req, res) => {
   const course = await findCourse(req, res);
   if (!course) {
@@ -152,14 +151,14 @@ router.post('/:id/enrollments', requireRole('admin'), allowFields('studentId'), 
   if (!student) {
     return res.status(400).json({ error: 'Choose an active student.' });
   }
-  // the unique index on studentId + courseId refuses a second enrolment (409)
+  // a second enrolment is refused
   await Enrollment.create({ studentId: student._id, courseId: course._id });
   logInfo('Student enrolled', { actorId: req.user.id, courseId: course.id, studentId: student.id });
   res.status(201);
   await sendCourseDetail(req, res, course);
 });
 
-// DELETE /api/courses/:id/enrollments/:studentId: remove a student from the course
+// remove a student
 router.delete('/:id/enrollments/:studentId', requireRole('admin'), async (req, res) => {
   const course = await findCourse(req, res);
   if (!course) {

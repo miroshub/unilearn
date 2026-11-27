@@ -1,16 +1,16 @@
-// a student's score for one assignment or exam. every change goes in the audit log (7.6.1)
+// a student score for one assignment
 const mongoose = require('mongoose');
 
-// security 7.2.3 / 7.3.4: unknown fields cause an error, they dont get saved or ignored (OWASP A03)
+// unknown fields cause an error
 const gradeSchema = new mongoose.Schema({
   studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   assignmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Assignment', required: true },
-  // the grading route checks this against the assignment's maxScore
+  // checked against the max score
   score: { type: Number, required: true, min: 0 },
-  // the instructor who gave the grade (or changed it last) and when
+  // who gave the grade and when
   gradedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   gradedAt: { type: Date, default: Date.now },
-  // the unilearn RSA signature over the grade (pki.js gradeText), if the score is changed outside unilearn it breaks
+  // signature that breaks if the score is changed outside the app
   signature: { type: String, required: true },
 }, { strict: 'throw', strictQuery: 'throw' });
 

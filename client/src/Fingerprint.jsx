@@ -1,5 +1,4 @@
-// shows the SHA-256 fingerprint of a file: the first 12 characters, and the full value when you click it (to copy and compare)
-// security 7.2.9: with the fingerprint anyone can check the file is exactly the one that was uploaded (OWASP A08)
+// shows the file fingerprint so anyone can check it is the exact file that was uploaded
 function Fingerprint({ sha256 }) {
   if (!sha256) {
     return null;

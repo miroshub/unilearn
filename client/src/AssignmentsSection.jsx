@@ -4,18 +4,17 @@ import { callApi } from './api.js';
 import { MyWork } from './Submissions.jsx';
 import GradeBook from './GradeBook.jsx';
 
-// the assignments and exams of one course. instructors also get a form to add one and a grade book for each assignment
-// admins see the same list but the grade book is read only for them
+// assignments and exams of one course with a grade book for each one
 function AssignmentsSection({ course, me }) {
   const { getToken } = useAuth();
   const [assignments, setAssignments] = useState([]);
   const [message, setMessage] = useState(null);
-  // instructor or admin: the assignment whose grade book is open under its row
+  // the assignment whose grade book is open
   const [openId, setOpenId] = useState(null);
   const isStaff = me.role === 'instructor' || me.role === 'admin';
   const address = `/api/courses/${course.id}/assignments`;
 
-  // get the course assignments from the server
+  // load the assignments
   const loadAssignments = useCallback(async () => {
     setAssignments(await callApi(getToken, address));
   }, [getToken, address]);
@@ -24,7 +23,7 @@ function AssignmentsSection({ course, me }) {
     loadAssignments().catch((err) => setMessage({ type: 'danger', text: err.message }));
   }, [loadAssignments]);
 
-  // send the add form to the server and then reload the list
+  // send the new assignment and reload the list
   async function createAssignment(event) {
     event.preventDefault();
     const form = event.target;
@@ -34,7 +33,7 @@ function AssignmentsSection({ course, me }) {
       await callApi(getToken, address, 'POST', {
         title: fields.title,
         type: fields.type,
-        // the browser gives local time ("2026-11-30T23:59") so we send it as an exact moment in time
+        // send the deadline as an exact time
         dueAt: new Date(fields.dueAt).toISOString(),
         maxScore: Number(fields.maxScore),
       });
@@ -51,7 +50,7 @@ function AssignmentsSection({ course, me }) {
       <h3 className="h6">Assignments and exams</h3>
       {message && <div className={`alert alert-${message.type} py-2`}>{message.text}</div>}
 
-      {/* security 7.1.5: only instructors see the form, its just for clarity, the server checks role and course anyway (OWASP A01) */}
+      {/* only instructors see this form but the server checks again anyway */}
       {me.role === 'instructor' && (
         <form className="row g-2 mb-3" onSubmit={createAssignment}>
           <div className="col-md-4">
@@ -81,7 +80,7 @@ function AssignmentsSection({ course, me }) {
             <tr><th>Title</th><th>Type</th><th>Due</th><th>Max score</th><th>{me.role === 'student' ? 'My work' : ''}</th></tr>
           </thead>
           <tbody>
-            {/* security 7.1.1: react shows titles as plain text, never as html (OWASP A03) */}
+            {/* react shows titles as plain text so scripts cannot run */}
             {assignments.map((assignment) => (
               <Fragment key={assignment.id}>
                 <tr>

@@ -5,7 +5,7 @@ import AssignmentsSection from './AssignmentsSection.jsx';
 
 const EMPTY_FORM = { code: '', title: '', term: '' };
 
-// admin: make courses, then pick one to add instructors, enrol students and see grades (read only)
+// admin page for courses instructors students and grades
 function CoursesAdmin({ me }) {
   const { getToken } = useAuth();
   const [courses, setCourses] = useState([]);
@@ -14,7 +14,7 @@ function CoursesAdmin({ me }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [message, setMessage] = useState(null);
 
-  // load all the courses and all the users (the users fill the add instructor and add student lists)
+  // load all courses and users
   const loadAll = useCallback(async () => {
     setCourses(await callApi(getToken, '/api/courses'));
     setUsers(await callApi(getToken, '/api/users'));
@@ -24,7 +24,7 @@ function CoursesAdmin({ me }) {
     loadAll().catch((err) => setMessage({ type: 'danger', text: err.message }));
   }, [loadAll]);
 
-  // run one admin action, the server sends back the updated course and that becomes the selected one
+  // run an admin action and show the updated course
   async function runAction(action, successText) {
     setMessage(null);
     try {
@@ -39,7 +39,7 @@ function CoursesAdmin({ me }) {
     }
   }
 
-  // send the new course form to the server
+  // send the new course
   async function createCourse(event) {
     event.preventDefault();
     const worked = await runAction(() => callApi(getToken, '/api/courses', 'POST', form), `Course ${form.code} created.`);
@@ -48,7 +48,7 @@ function CoursesAdmin({ me }) {
     }
   }
 
-  // open one course with its instructors and students
+  // open one course
   async function openCourse(courseId) {
     setMessage(null);
     try {
@@ -58,32 +58,32 @@ function CoursesAdmin({ me }) {
     }
   }
 
-  // add an instructor to the selected course
+  // add an instructor
   function addInstructor(instructorId) {
     runAction(() => callApi(getToken, `/api/courses/${selected.id}/instructors`, 'POST', { instructorId }), 'Instructor assigned.');
   }
 
-  // remove an instructor from the selected course
+  // remove an instructor
   function removeInstructor(instructor) {
     runAction(() => callApi(getToken, `/api/courses/${selected.id}/instructors/${instructor.id}`, 'DELETE'), `${instructor.name} removed.`);
   }
 
-  // enrol a student in the selected course
+  // enrol a student
   function addStudent(studentId) {
     runAction(() => callApi(getToken, `/api/courses/${selected.id}/enrollments`, 'POST', { studentId }), 'Student enrolled.');
   }
 
-  // remove a student from the selected course
+  // remove a student
   function removeStudent(student) {
     runAction(() => callApi(getToken, `/api/courses/${selected.id}/enrollments/${student.id}`, 'DELETE'), `${student.name} unenrolled.`);
   }
 
-  // update one field of the new course form while the admin types
+  // update the form while the admin types
   function updateForm(event) {
     setForm({ ...form, [event.target.name]: event.target.value });
   }
 
-  // active users with this role who arent on the selected course yet (the choices for the add lists)
+  // active users with this role who are not on the course yet
   function choicesFor(role, alreadyOnCourse) {
     const takenIds = alreadyOnCourse.map((person) => person.id);
     return users.filter((user) => user.role === role && user.status === 'active' && !takenIds.includes(user.id));
@@ -115,7 +115,7 @@ function CoursesAdmin({ me }) {
           <tr><th>Code</th><th>Title</th><th>Term</th><th>Instructors</th><th></th></tr>
         </thead>
         <tbody>
-          {/* security 7.1.1: react shows course names and people names as plain text, never as html (OWASP A03) */}
+          {/* react shows names as plain text so scripts cannot run */}
           {courses.map((course) => (
             <tr key={course.id} className={selected?.id === course.id ? 'table-active' : ''}>
               <td>{course.code}</td>
@@ -141,7 +141,7 @@ function CoursesAdmin({ me }) {
             <PeopleList people={selected.students} onRemove={removeStudent} />
             <AddPersonSelect label="Enrol a student…" choices={choicesFor('student', selected.students)} onAdd={addStudent} />
 
-            {/* admins see all grades read only (proposal §4), the key makes the list reload when another course is opened */}
+            {/* admins can only read grades */}
             <AssignmentsSection key={selected.id} course={selected} me={me} />
           </div>
         </div>
@@ -150,7 +150,7 @@ function CoursesAdmin({ me }) {
   );
 }
 
-// list of people on a course, each one has a remove button
+// list of people on a course with remove buttons
 function PeopleList({ people, onRemove }) {
   if (people.length === 0) {
     return <p className="text-muted small">Nobody yet.</p>;
@@ -171,9 +171,9 @@ function PeopleList({ people, onRemove }) {
   );
 }
 
-// drop down list, picking a person adds them straight away
+// picking a person adds them straight away
 function AddPersonSelect({ label, choices, onAdd }) {
-  // add the picked person and then put the list back to its label
+  // add the person and reset the list
   function choose(event) {
     if (event.target.value) {
       onAdd(event.target.value);

@@ -1,18 +1,18 @@
-# installed packages (npm install makes them again)
+# installed packages
 node_modules/
 
-# security 7.2.8: secrets never go to github (OWASP A02, A05)
-# the real keys live in .env on my pc and in the render settings in production
+# secrets never go to github
+# real keys live in env files and the render settings
 .env
 .env.*
 !.env.example
 
-# uploads and logs can have personal data in them
+# uploads and logs can have personal data
 uploads/
 logs/
 *.log
 
-# build output (render builds it again from the source)
+# build output
 dist/
 
 # editor and tool folders
@@ -21,7 +21,7 @@ graphify-out/
 .DS_Store
 Thumbs.db
 
-# private working notes (only kept on my pc)
+# private working notes
 docs/
 DECISIONS.md
 SETUP_GUIDE.md

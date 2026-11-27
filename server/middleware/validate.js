@@ -1,9 +1,7 @@
-// checks the shape of request bodies before a route uses them
+// checks request bodies
 const { logWarning } = require('../logger');
 
-// security 7.2.3: the request body can only have the fields this route expects (OWASP A03)
-// stops mass assignment, like a user sending { "role": "admin" } to a route that doesnt take a role
-// example: router.patch('/:id/role', allowFields('role'), changeRole)
+// only the fields this route expects are allowed so nobody can sneak in a role
 function allowFields(...allowedNames) {
   return (req, res, next) => {
     const body = req.body;

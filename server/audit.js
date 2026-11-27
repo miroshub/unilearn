@@ -1,9 +1,7 @@
-// writes entries into the auditLogs collection (who did what, to what, before and after)
+// writes entries into the audit log
 const { AuditLog } = require('./models');
 
-// security 7.6.1: audit log entry for a sensitive change (OWASP A09)
-// routes call this right after the change is saved. there is no route that edits or
-// deletes audit entries so nobody can hide what they did (repudiation)
+// saves who changed what and there is no route to edit or delete entries
 async function writeAuditLog(actor, action, target, before, after) {
   await AuditLog.create({ actorId: actor._id, action, target, before, after });
 }

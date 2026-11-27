@@ -1,4 +1,4 @@
-// builds the express app: security checks first, then the api, then the react website
+// builds the app with security checks first then the api then the website
 const path = require('path');
 const express = require('express');
 const {
@@ -23,39 +23,33 @@ const pkiRoutes = require('./routes/pki');
 
 const app = express();
 
-// dont tell people we use express (one less hint for attackers)
+// do not tell people we use express
 app.disable('x-powered-by');
 
-// security 7.2.4: the rate limit counts the real visitor and not cloudflare (OWASP A04)
-// in production every request goes through proxies first (cloudflare then render) and each one
-// adds the address it came from to the X-Forwarded-For header. TRUST_PROXY_HOPS says how many
-// of those proxies are ours so express takes req.ip from the right place in that list
-// too low and everyone looks like cloudflare and shares one rate limit. too high and an attacker
-// can fake their ip. the right number is proven with the ip check (SETUP_GUIDE 7.10)
+// trust the right number of proxies so the rate limit sees the real visitor
 app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || 0));
 
-// security headers on every response, the react pages too
+// security headers on every response
 app.use(securityHeaders);
 
-// health check for render and the uptime monitor, it just says "ok" and nothing else (D25)
-// its above the cloudflare check because render calls it directly
+// health check that only says ok and works without cloudflare
 app.get('/healthz', (req, res) => {
   res.type('text/plain').send('ok');
 });
 
-// temporary ip check while TRUST_PROXY_HOPS is being checked (off unless LOG_IP_CHECK=true)
+// temporary ip check
 app.use(logVisitorIp);
 
-// everything below this (api and website) only answers requests that came through cloudflare
+// everything below only answers requests from cloudflare
 app.use(requireCloudflare);
 
-// api: every request goes through these checks in this order
+// checks every api request goes through
 app.use('/api', apiRateLimit);
 app.use('/api', checkOrigin);
-// read json bodies, max 100 KB (PDF uploads have their own limit)
+// read json bodies up to 100 KB
 app.use('/api', express.json({ limit: '100kb' }));
 app.use('/api', rejectOperatorKeys);
-// read the clerk session token (each route decides if sign in is needed)
+// read the clerk session token
 app.use('/api', readClerkSession);
 
 // api routes
@@ -63,24 +57,24 @@ app.use('/api/me', meRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/audit-logs', auditLogRoutes);
 app.use('/api/pki', pkiRoutes);
-// the course sub addresses go before /api/courses (longest first) so only one router handles a request
+// longer addresses first so only one router handles a request
 app.use('/api/courses/:courseId/assignments/:assignmentId/submissions', submissionRoutes);
 app.use('/api/courses/:courseId/assignments/:assignmentId/grades', gradeRoutes);
 app.use('/api/courses/:courseId/assignments', assignmentRoutes);
 app.use('/api/courses/:courseId/materials', materialRoutes);
 app.use('/api/courses', courseRoutes);
 
-// any /api address that doesnt exist
+// unknown api address
 app.use('/api', apiNotFound);
 
 // react website
-// folder with the built react app (made by `npm run build`)
+// folder with the built react app
 const clientBuildFolder = path.join(__dirname, '..', 'client', 'dist');
 
-// serve the react files (javascript, css, images) as static files
+// serve the react files
 app.use(express.static(clientBuildFolder));
 
-// send the react page for any other GET request so react can show the right screen
+// send the react page for any other address
 app.use((req, res, next) => {
   if (req.method !== 'GET') {
     return next();
@@ -88,7 +82,7 @@ app.use((req, res, next) => {
   res.sendFile(path.join(clientBuildFolder, 'index.html'));
 });
 
-// last one: turn every error into a generic message (has to be added after all the routes)
+// turn every error into a generic message
 app.use(errorHandler);
 
 module.exports = app;

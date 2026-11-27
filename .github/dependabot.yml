@@ -1,4 +1,4 @@
-# security 7.4.5: dependabot opens a pull request when a package needs updating (OWASP A06)
+# dependabot opens a pull request when a package needs updating
 version: 2
 updates:
   - package-ecosystem: npm
