@@ -126,7 +126,7 @@ With one key for everything, a single leaked key opens **every** file, and a lot
 function encryptFile(plainBuffer, recordId) {
   const sessionKey = crypto.randomBytes(KEY_BYTES);
   const file = aesGcmEncrypt(sessionKey, plainBuffer, recordId);
-  // Key wrapping: the session key is stored, but only locked with the master key
+  // key wrapping: the session key is saved but only locked with the master key
   const wrappedKey = aesGcmEncrypt(getMasterKey(), sessionKey, recordId);
   return { file, wrappedKey };
 }

@@ -2,11 +2,11 @@ import { Show, SignIn, SignUp, SignOutButton, useUser } from '@clerk/react';
 import HomePage from './HomePage.jsx';
 import { PrivacyNotice, SecurityTips, InfoLinks } from './InfoPages.jsx';
 
-// True when the visitor arrived by clicking the link in an invitation email
+// true if the person came here by clicking the link in their invite email
 const cameFromInvitation = new URLSearchParams(window.location.search).has('__clerk_ticket');
 
-// Someone is already signed in (e.g. the admin) and opened an invitation link in the same browser.
-// Signing out comes back to this same link, so the invitation's sign-up box appears.
+// someone is already signed in (like the admin) and opened an invite link in the same browser
+// signing out brings them back to the same link so the sign up box shows for the invite
 function InvitationWhileSignedIn() {
   const { user } = useUser();
   return (
@@ -23,9 +23,9 @@ function InvitationWhileSignedIn() {
   );
 }
 
-// Main page: the public info pages by address, else the sign-in box for visitors and the home page for signed-in users
+// main page: the public info pages by address, otherwise the sign in box for visitors and the home page for signed in users
 function App() {
-  // The two public pages (Express sends the React page for every address, so these work as normal links)
+  // the 2 public pages (express sends the react page for every address so these work as normal links)
   if (window.location.pathname === '/privacy') {
     return <div className="container py-5"><PrivacyNotice /></div>;
   }
@@ -38,8 +38,8 @@ function App() {
       <Show when="signed-out">
         <h1 className="text-center mb-4">UniLearn</h1>
         <div className="d-flex justify-content-center">
-          {/* There is no public sign-up. The sign-up box only appears for invited people (7.5.4). */}
-          {/* After sign-up, go to "/" (without the invitation code), so the new user lands on their home page */}
+          {/* there is no public sign up, the sign up box only shows for invited people (7.5.4) */}
+          {/* after sign up go to "/" without the invite code so the new user lands on their home page */}
           {cameFromInvitation ? <SignUp routing="hash" forceRedirectUrl="/" /> : <SignIn routing="hash" />}
         </div>
         <InfoLinks />

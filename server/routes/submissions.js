@@ -1,4 +1,4 @@
-// Student work for one assignment (/api/courses/:courseId/assignments/:assignmentId/submissions). Rules: DECISIONS D21.
+// student work for one assignment (/api/courses/:courseId/assignments/:assignmentId/submissions). rules are in DECISIONS D21
 const express = require('express');
 const { Submission, Grade } = require('../models');
 const { requireSignIn, requireRole, refuse } = require('../middleware/auth');
@@ -9,53 +9,53 @@ const { storePdf, readPdf } = require('../fileCrypto');
 const { signText, receiptText, receiptFor } = require('../pki');
 const { logInfo } = require('../logger');
 
-// mergeParams: lets this router read :courseId and :assignmentId from the address it is mounted on (app.js)
+// mergeParams lets this router read :courseId and :assignmentId from the address its mounted on (app.js)
 const router = express.Router({ mergeParams: true });
 
-// 🔒 SECURITY 7.2.1 / 7.2.2 — Every route: signed in → instructor or student → own course → assignment of that course (OWASP A01, A07)
-// Admins have no access to student work (proposal §4: they only view grades).
+// security 7.2.1 / 7.2.2: every route is signed in, then instructor or student, then own course, then an assignment of that course (OWASP A01, A07)
+// admins cant access student work (proposal §4: they only see grades)
 router.use(requireSignIn, requireRole('instructor', 'student'), requireOwnCourse, requireCourseAssignment);
 
-// The submission rules from D21, checked BEFORE the file is read
+// the submission rules from D21, checked before the file is read
 async function checkCanSubmit(req, res, next) {
-  // Exams have no upload: the instructor enters the score (D20)
+  // exams dont have an upload, the instructor puts in the score (D20)
   if (req.assignment.type === 'exam') {
     return res.status(400).json({ error: 'Exams have no upload. Your instructor enters the score.' });
   }
-  // 🔒 SECURITY 7.2.2 — Deadline checked with the SERVER's clock, never a time sent by the browser (OWASP A01, D21)
+  // security 7.2.2: the deadline is checked with the server's clock, never a time the browser sends (OWASP A01, D21)
   if (Date.now() > req.assignment.dueAt.getTime()) {
     return refuse(req, res, 403, 'DEADLINE_PASSED', 'The deadline has passed.');
   }
-  // 🔒 SECURITY 7.2.2 — A graded submission is locked: it can't be swapped after the mark is given (OWASP A01, D21)
+  // security 7.2.2: a graded submission is locked so it cant be swapped after the mark is given (OWASP A01, D21)
   if (await Grade.exists({ studentId: req.user._id, assignmentId: req.assignment._id })) {
     return refuse(req, res, 409, 'LOCKED', 'This work has been graded and is locked.');
   }
   next();
 }
 
-// (The instructor's list of submissions is part of the grade book: routes/grades.js)
+// (the instructor's list of submissions is part of the grade book in routes/grades.js)
 
-// PUT /mine: a student uploads their PDF, or replaces it before the deadline (one per student, D21).
-// Order: role → deadline / lock rules → only then read the file (size + PDF check) → no other form fields.
+// PUT /mine: a student uploads their PDF or replaces it before the deadline (one per student, D21)
+// order: role, then deadline and lock rules, only then read the file (size and PDF check), then no other form fields
 router.put('/mine', requireRole('student'), checkCanSubmit, receivePdf, allowFields(), async (req, res) => {
-  // The student ID comes from the signed-in user, never from the request
+  // the student id comes from the signed in user, never from the request
   let submission = await Submission.findOne({ assignmentId: req.assignment._id, studentId: req.user._id });
   const isFirstUpload = !submission;
   if (isFirstUpload) {
     submission = new Submission({ assignmentId: req.assignment._id, studentId: req.user._id });
   } else {
-    // Before the deadline a new upload replaces the old PDF and updates the time (D21)
+    // before the deadline a new upload replaces the old PDF and updates the time (D21)
     submission.submittedAt = new Date();
   }
-  // Encrypt the PDF with a new session key and save its SHA-256 fingerprint (D38, D40, fileCrypto.js)
+  // encrypt the PDF with a new session key and save its SHA-256 fingerprint (D38, D40, fileCrypto.js)
   storePdf(submission, req.file.buffer);
-  // 🔒 SECURITY 7.3.8 — UniLearn signs the receipt (who, which file fingerprint, when) with its private key (OWASP A08)
-  // Non-repudiation: later, the university can't deny having received exactly this file at this time.
+  // security 7.3.8: unilearn signs the receipt (who, which file fingerprint, when) with its private key (OWASP A08)
+  // non repudiation: later on the university cant deny it got exactly this file at this time
   submission.receiptSignature = signText(receiptText(submission));
   await submission.save();
   logInfo(isFirstUpload ? 'Work submitted' : 'Work resubmitted',
     { actorId: req.user.id, assignmentId: req.assignment.id, submissionId: submission.id, bytes: req.file.size });
-  // The fingerprint and signed receipt go back to the page, which checks both itself
+  // the fingerprint and signed receipt go back to the page, and the page checks both itself
   res.status(isFirstUpload ? 201 : 200).json({
     id: submission.id,
     submittedAt: submission.submittedAt,
@@ -70,14 +70,14 @@ router.get('/:submissionId/file', async (req, res) => {
   if (!submission) {
     return res.status(404).json({ error: 'Not found' });
   }
-  // 🔒 SECURITY 7.2.2 — Ownership: a student may only download THEIR OWN work; the course's instructor may download all (OWASP A01)
+  // security 7.2.2: ownership, a student can only download their own work, the course instructor can download all of it (OWASP A01)
   if (req.user.role === 'student' && !submission.studentId.equals(req.user._id)) {
     return refuse(req, res, 403, 'NOT_YOUR_SUBMISSION', 'You can only download your own work.');
   }
-  // Decrypt first, and refuse if the stored file was changed since upload (fileCrypto.js).
-  // This comes before the download headers, so a refusal is sent as a normal error, not as a "PDF".
+  // decrypt first, and refuse if the saved file was changed since it was uploaded (fileCrypto.js)
+  // this comes before the download headers so a refusal gets sent as a normal error and not as a "PDF"
   const pdf = readPdf(submission);
-  // 🔒 SECURITY 7.2.6 — Sent as a download, never shown inside our page, never cached (OWASP A04)
+  // security 7.2.6: sent as a download, never shown inside our page and never cached (OWASP A04)
   res.attachment(`${req.assignment.title}.pdf`);
   res.set('Cache-Control', 'private, no-store');
   res.send(pdf);

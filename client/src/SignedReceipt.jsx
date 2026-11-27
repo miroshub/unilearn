@@ -2,19 +2,19 @@ import { useState } from 'react';
 import { useAuth } from '@clerk/react';
 import { callApi, verifySignature } from './api.js';
 
-// A student's signed submission receipt: the signed text, and a button that checks the signature
-// in THIS browser with the public key from UniLearn's certificate (DECISIONS D40).
+// a student's signed submission receipt: the signed text and a button that checks the signature
+// right here in the browser using the public key from the unilearn certificate (DECISIONS D40)
 function SignedReceipt({ receipt, fileSha256 }) {
   const { getToken } = useAuth();
   const [result, setResult] = useState(null);
 
-  // Fetch UniLearn's certificate, then verify the signature here, without trusting the server's own answer
+  // get the unilearn certificate then check the signature here, so we dont just trust what the server says
   async function verify() {
     setResult(null);
     try {
       const pki = await callApi(getToken, '/api/pki');
       const valid = await verifySignature(pki.publicKeySpki, receipt.signature, receipt.text);
-      // The signed text must also name the same file fingerprint the page shows
+      // the signed text also has to have the same file fingerprint that the page shows
       const sameFile = receipt.text.includes(`file SHA-256: ${fileSha256}`);
       setResult({ valid: valid && sameFile, certificate: pki.signingCertificate, root: pki.rootCertificate });
     } catch (err) {
@@ -29,7 +29,7 @@ function SignedReceipt({ receipt, fileSha256 }) {
   return (
     <details className="small">
       <summary>Signed receipt</summary>
-      {/* 🔒 SECURITY 7.1.1 — The receipt is shown as plain text by React, never as HTML (OWASP A03) */}
+      {/* security 7.1.1: react shows the receipt as plain text, never as html (OWASP A03) */}
       <pre className="bg-light border rounded p-2 mb-1 text-wrap">{receipt.text}</pre>
       <button className="btn btn-sm btn-outline-secondary" onClick={verify}>Verify signature</button>
       {result?.valid && (

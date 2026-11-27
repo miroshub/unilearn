@@ -1,14 +1,14 @@
-// Admin: read the audit log. There is only a GET route: nobody can edit or delete entries.
+// admin: read the audit log. there is only a GET route so nobody can edit or delete entries
 const express = require('express');
 const { AuditLog } = require('../models');
 const { requireSignIn, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
 
-// 🔒 SECURITY 7.6.1 — Audit log is read-only and admins only (OWASP A01, A09)
+// security 7.6.1: the audit log is read only and admins only (OWASP A01, A09)
 router.use(requireSignIn, requireRole('admin'));
 
-// GET /api/audit-logs: the newest 200 entries, with the name and email of who did each one
+// GET /api/audit-logs: the newest 200 entries with the name and email of who did each one
 router.get('/', async (req, res) => {
   const entries = await AuditLog.find()
     .sort({ at: -1 })

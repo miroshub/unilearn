@@ -3,14 +3,14 @@ import { useAuth } from '@clerk/react';
 import { callApi, downloadFile, MAX_PDF_BYTES } from './api.js';
 import Fingerprint from './Fingerprint.jsx';
 
-// One course's material PDFs: everyone on the course can download; the instructor can upload.
+// the material PDFs of one course: everyone on the course can download them and the instructor can upload
 function MaterialsSection({ course, me }) {
   const { getToken } = useAuth();
   const [materials, setMaterials] = useState([]);
   const [message, setMessage] = useState(null);
   const address = `/api/courses/${course.id}/materials`;
 
-  // Load the list of material from the server
+  // load the material list from the server
   const loadMaterials = useCallback(async () => {
     setMaterials(await callApi(getToken, address));
   }, [getToken, address]);
@@ -19,12 +19,12 @@ function MaterialsSection({ course, me }) {
     loadMaterials().catch((err) => setMessage({ type: 'danger', text: err.message }));
   }, [loadMaterials]);
 
-  // Send the upload form (title + PDF) to the server, then reload the list
+  // send the upload form (title and PDF) to the server and then reload the list
   async function uploadMaterial(event) {
     event.preventDefault();
     const form = event.target;
     const formData = new FormData(form);
-    // Quick check for clarity only; the server checks size and PDF content itself (7.2.6)
+    // quick check just for clarity, the server checks the size and the PDF content itself (7.2.6)
     if (formData.get('file').size > MAX_PDF_BYTES) {
       setMessage({ type: 'danger', text: 'The file is larger than 10 MB.' });
       return;
@@ -40,7 +40,7 @@ function MaterialsSection({ course, me }) {
     }
   }
 
-  // Download one PDF (the server checks again that this course is the user's own)
+  // download one PDF (the server checks again that this course is the user's own)
   async function download(material) {
     setMessage(null);
     try {
@@ -55,7 +55,7 @@ function MaterialsSection({ course, me }) {
       <h3 className="h6">Course material</h3>
       {message && <div className={`alert alert-${message.type} py-2`}>{message.text}</div>}
 
-      {/* 🔒 SECURITY 7.1.5 — Upload form for instructors only, for clarity; the server checks role, course and file anyway (OWASP A01) */}
+      {/* security 7.1.5: upload form only for instructors just for clarity, the server checks role, course and file anyway (OWASP A01) */}
       {me.role === 'instructor' && (
         <form className="row g-2 mb-3" onSubmit={uploadMaterial}>
           <div className="col-md-5">
@@ -73,7 +73,7 @@ function MaterialsSection({ course, me }) {
 
       {materials.length === 0 ? <p className="text-muted small">Nothing yet.</p> : (
         <ul className="list-group">
-          {/* 🔒 SECURITY 7.1.1 — Titles shown as plain text by React, never as HTML (OWASP A03) */}
+          {/* security 7.1.1: react shows titles as plain text, never as html (OWASP A03) */}
           {materials.map((material) => (
             <li key={material.id} className="list-group-item d-flex justify-content-between align-items-center">
               <span>

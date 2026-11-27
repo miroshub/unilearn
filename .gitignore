@@ -1,27 +1,27 @@
-# Installed packages (recreated with npm install)
+# installed packages (npm install makes them again)
 node_modules/
 
-# 🔒 SECURITY 7.2.8 — Secrets never go to GitHub (OWASP A02, A05)
-# Real keys live in .env locally and in Render's settings in production.
+# security 7.2.8: secrets never go to github (OWASP A02, A05)
+# the real keys live in .env on my pc and in the render settings in production
 .env
 .env.*
 !.env.example
 
-# Uploads and logs can contain personal data
+# uploads and logs can have personal data in them
 uploads/
 logs/
 *.log
 
-# Build output (Render builds it again from the source)
+# build output (render builds it again from the source)
 dist/
 
-# Editor and tool folders
+# editor and tool folders
 .vscode/
 graphify-out/
 .DS_Store
 Thumbs.db
 
-# Private working notes (kept on Omar's PC only)
+# private working notes (only kept on my pc)
 docs/
 DECISIONS.md
 SETUP_GUIDE.md

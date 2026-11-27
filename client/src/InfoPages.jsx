@@ -1,11 +1,11 @@
-// Two public pages anyone can read, signed in or not: the privacy notice (GDPR, D22) and security tips (7.5.6).
+// 2 public pages anyone can read, signed in or not: the privacy notice (GDPR, D22) and the security tips (7.5.6)
 
-// Link back to the start page, shown at the top of both pages
+// link back to the start page, shown at the top of both pages
 function BackLink() {
   return <a href="/" className="d-inline-block mb-3">← Back to UniLearn</a>;
 }
 
-// 🔒 SECURITY 7.3.5 — Privacy notice: what UniLearn stores, why, where, for how long, and your rights (GDPR, D22)
+// security 7.3.5: privacy notice, what unilearn stores, why, where, for how long and what your rights are (GDPR, D22)
 export function PrivacyNotice() {
   return (
     <div className="col-lg-9">
@@ -68,7 +68,7 @@ export function PrivacyNotice() {
   );
 }
 
-// 🔒 SECURITY 7.5.6 — One-page security tips for users (phishing, passwords, two-step codes)
+// security 7.5.6: one page of security tips for users (phishing, passwords, two step codes)
 export function SecurityTips() {
   return (
     <div className="col-lg-9">
@@ -94,7 +94,7 @@ export function SecurityTips() {
   );
 }
 
-// Small links to both pages, shown under the sign-in box and at the bottom of the home page
+// small links to both pages, shown under the sign in box and at the bottom of the home page
 export function InfoLinks() {
   return (
     <p className="text-center small mt-4">

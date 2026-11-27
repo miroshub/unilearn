@@ -4,18 +4,18 @@ import { callApi } from './api.js';
 import { MyWork } from './Submissions.jsx';
 import GradeBook from './GradeBook.jsx';
 
-// One course's assignments and exams. Instructors also get a form to add one, and a grade book per assignment.
-// Admins see the same list with a read-only grade book.
+// the assignments and exams of one course. instructors also get a form to add one and a grade book for each assignment
+// admins see the same list but the grade book is read only for them
 function AssignmentsSection({ course, me }) {
   const { getToken } = useAuth();
   const [assignments, setAssignments] = useState([]);
   const [message, setMessage] = useState(null);
-  // Instructor or admin: the assignment whose grade book is opened below its row
+  // instructor or admin: the assignment whose grade book is open under its row
   const [openId, setOpenId] = useState(null);
   const isStaff = me.role === 'instructor' || me.role === 'admin';
   const address = `/api/courses/${course.id}/assignments`;
 
-  // Load the course's assignments from the server
+  // get the course assignments from the server
   const loadAssignments = useCallback(async () => {
     setAssignments(await callApi(getToken, address));
   }, [getToken, address]);
@@ -24,7 +24,7 @@ function AssignmentsSection({ course, me }) {
     loadAssignments().catch((err) => setMessage({ type: 'danger', text: err.message }));
   }, [loadAssignments]);
 
-  // Send the "add" form to the server, then reload the list
+  // send the add form to the server and then reload the list
   async function createAssignment(event) {
     event.preventDefault();
     const form = event.target;
@@ -34,7 +34,7 @@ function AssignmentsSection({ course, me }) {
       await callApi(getToken, address, 'POST', {
         title: fields.title,
         type: fields.type,
-        // The browser gives local time ("2026-11-30T23:59"); send it as an exact moment in time
+        // the browser gives local time ("2026-11-30T23:59") so we send it as an exact moment in time
         dueAt: new Date(fields.dueAt).toISOString(),
         maxScore: Number(fields.maxScore),
       });
@@ -51,7 +51,7 @@ function AssignmentsSection({ course, me }) {
       <h3 className="h6">Assignments and exams</h3>
       {message && <div className={`alert alert-${message.type} py-2`}>{message.text}</div>}
 
-      {/* 🔒 SECURITY 7.1.5 — The form is shown to instructors only, for clarity; the server checks role and course anyway (OWASP A01) */}
+      {/* security 7.1.5: only instructors see the form, its just for clarity, the server checks role and course anyway (OWASP A01) */}
       {me.role === 'instructor' && (
         <form className="row g-2 mb-3" onSubmit={createAssignment}>
           <div className="col-md-4">
@@ -81,7 +81,7 @@ function AssignmentsSection({ course, me }) {
             <tr><th>Title</th><th>Type</th><th>Due</th><th>Max score</th><th>{me.role === 'student' ? 'My work' : ''}</th></tr>
           </thead>
           <tbody>
-            {/* 🔒 SECURITY 7.1.1 — Titles shown as plain text by React, never as HTML (OWASP A03) */}
+            {/* security 7.1.1: react shows titles as plain text, never as html (OWASP A03) */}
             {assignments.map((assignment) => (
               <Fragment key={assignment.id}>
                 <tr>

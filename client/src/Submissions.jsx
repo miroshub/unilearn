@@ -4,19 +4,19 @@ import { callApi, downloadFile, sha256Of, MAX_PDF_BYTES } from './api.js';
 import Fingerprint from './Fingerprint.jsx';
 import SignedReceipt from './SignedReceipt.jsx';
 
-// Student: their own work for one assignment — status, upload/replace before the deadline, download, score
+// student: their own work for one assignment, the status, upload or replace before the deadline, download and score
 export function MyWork({ courseId, assignment, onChange }) {
   const { getToken } = useAuth();
   const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(false);
-  // Result of comparing the file's fingerprint in the browser with the server's receipt
+  // result of comparing the file fingerprint from the browser with the server receipt
   const [receiptCheck, setReceiptCheck] = useState(null);
   const address = `/api/courses/${courseId}/assignments/${assignment.id}/submissions`;
   const mine = assignment.mySubmission;
-  // For clarity only: the server checks the deadline with its own clock (D21)
+  // just for clarity, the server checks the deadline with its own clock (D21)
   const isClosed = new Date(assignment.dueAt) < new Date();
 
-  // Upload the chosen PDF (replaces an earlier one), then reload the assignment list
+  // upload the chosen PDF (it replaces the old one) and then reload the assignment list
   async function upload(event) {
     const file = event.target.files[0];
     event.target.value = '';
@@ -35,7 +35,7 @@ export function MyWork({ courseId, assignment, onChange }) {
     try {
       const localSha256 = await sha256Of(file);
       const receipt = await callApi(getToken, `${address}/mine`, 'PUT', formData);
-      // 🔒 SECURITY 7.2.9 — The server's SHA-256 must equal the one this browser worked out (OWASP A08)
+      // security 7.2.9: the SHA-256 from the server has to match the one this browser worked out (OWASP A08)
       setReceiptCheck(receipt.fileSha256 === localSha256 ? 'match' : 'mismatch');
       await onChange();
     } catch (err) {
@@ -44,12 +44,12 @@ export function MyWork({ courseId, assignment, onChange }) {
     setBusy(false);
   }
 
-  // Download the student's own PDF
+  // download the student's own PDF
   function download() {
     downloadFile(getToken, `${address}/${mine.id}/file`, `${assignment.title}.pdf`).catch((err) => setProblem(err.message));
   }
 
-  // The student's own score (the server only ever sends their own, 7.2.2), with its signature check (7.3.8)
+  // the student's own score (the server only ever sends their own, 7.2.2) with its signature check (7.3.8)
   const myScore = assignment.myScore !== null && assignment.myScore !== undefined && (
     <div>
       <strong>Score: {assignment.myScore} / {assignment.maxScore}</strong>
@@ -75,7 +75,7 @@ export function MyWork({ courseId, assignment, onChange }) {
       {mine && !mine.receipt && <small className="text-muted d-block">No signed receipt: uploaded before receipts were signed.</small>}
       {receiptCheck === 'match' && <small className="text-success d-block">✔ The server received exactly your file (SHA-256 matches).</small>}
       {receiptCheck === 'mismatch' && <small className="text-danger d-block">The server's fingerprint differs from your file. Upload it again.</small>}
-      {/* 🔒 SECURITY 7.1.5 — Upload hidden once graded or past the deadline, for clarity; the server refuses anyway (OWASP A01) */}
+      {/* security 7.1.5: upload is hidden once its graded or past the deadline just for clarity, the server refuses anyway (OWASP A01) */}
       {assignment.graded && <small className="d-block">Graded — locked</small>}
       {!assignment.graded && isClosed && <small className="d-block">Deadline passed</small>}
       {!assignment.graded && !isClosed && (

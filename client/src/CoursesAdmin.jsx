@@ -5,7 +5,7 @@ import AssignmentsSection from './AssignmentsSection.jsx';
 
 const EMPTY_FORM = { code: '', title: '', term: '' };
 
-// Admin: create courses, then pick one to assign instructors, enrol students and view grades (read only)
+// admin: make courses, then pick one to add instructors, enrol students and see grades (read only)
 function CoursesAdmin({ me }) {
   const { getToken } = useAuth();
   const [courses, setCourses] = useState([]);
@@ -14,7 +14,7 @@ function CoursesAdmin({ me }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [message, setMessage] = useState(null);
 
-  // Load all courses and all users (the users fill the "add instructor" and "add student" lists)
+  // load all the courses and all the users (the users fill the add instructor and add student lists)
   const loadAll = useCallback(async () => {
     setCourses(await callApi(getToken, '/api/courses'));
     setUsers(await callApi(getToken, '/api/users'));
@@ -24,7 +24,7 @@ function CoursesAdmin({ me }) {
     loadAll().catch((err) => setMessage({ type: 'danger', text: err.message }));
   }, [loadAll]);
 
-  // Run one admin action; the server answers with the updated course, which becomes the selected one
+  // run one admin action, the server sends back the updated course and that becomes the selected one
   async function runAction(action, successText) {
     setMessage(null);
     try {
@@ -39,7 +39,7 @@ function CoursesAdmin({ me }) {
     }
   }
 
-  // Send the new course form to the server
+  // send the new course form to the server
   async function createCourse(event) {
     event.preventDefault();
     const worked = await runAction(() => callApi(getToken, '/api/courses', 'POST', form), `Course ${form.code} created.`);
@@ -48,7 +48,7 @@ function CoursesAdmin({ me }) {
     }
   }
 
-  // Open one course with its instructors and students
+  // open one course with its instructors and students
   async function openCourse(courseId) {
     setMessage(null);
     try {
@@ -58,32 +58,32 @@ function CoursesAdmin({ me }) {
     }
   }
 
-  // Assign an instructor to the selected course
+  // add an instructor to the selected course
   function addInstructor(instructorId) {
     runAction(() => callApi(getToken, `/api/courses/${selected.id}/instructors`, 'POST', { instructorId }), 'Instructor assigned.');
   }
 
-  // Take an instructor off the selected course
+  // remove an instructor from the selected course
   function removeInstructor(instructor) {
     runAction(() => callApi(getToken, `/api/courses/${selected.id}/instructors/${instructor.id}`, 'DELETE'), `${instructor.name} removed.`);
   }
 
-  // Enrol a student in the selected course
+  // enrol a student in the selected course
   function addStudent(studentId) {
     runAction(() => callApi(getToken, `/api/courses/${selected.id}/enrollments`, 'POST', { studentId }), 'Student enrolled.');
   }
 
-  // Take a student off the selected course
+  // remove a student from the selected course
   function removeStudent(student) {
     runAction(() => callApi(getToken, `/api/courses/${selected.id}/enrollments/${student.id}`, 'DELETE'), `${student.name} unenrolled.`);
   }
 
-  // Update one field of the new course form as the admin types
+  // update one field of the new course form while the admin types
   function updateForm(event) {
     setForm({ ...form, [event.target.name]: event.target.value });
   }
 
-  // Active users with this role who are not on the selected course yet (choices for the "add" lists)
+  // active users with this role who arent on the selected course yet (the choices for the add lists)
   function choicesFor(role, alreadyOnCourse) {
     const takenIds = alreadyOnCourse.map((person) => person.id);
     return users.filter((user) => user.role === role && user.status === 'active' && !takenIds.includes(user.id));
@@ -115,7 +115,7 @@ function CoursesAdmin({ me }) {
           <tr><th>Code</th><th>Title</th><th>Term</th><th>Instructors</th><th></th></tr>
         </thead>
         <tbody>
-          {/* 🔒 SECURITY 7.1.1 — Course and people names shown as plain text by React, never as HTML (OWASP A03) */}
+          {/* security 7.1.1: react shows course names and people names as plain text, never as html (OWASP A03) */}
           {courses.map((course) => (
             <tr key={course.id} className={selected?.id === course.id ? 'table-active' : ''}>
               <td>{course.code}</td>
@@ -141,7 +141,7 @@ function CoursesAdmin({ me }) {
             <PeopleList people={selected.students} onRemove={removeStudent} />
             <AddPersonSelect label="Enrol a student…" choices={choicesFor('student', selected.students)} onAdd={addStudent} />
 
-            {/* Admins view all grades read-only (proposal §4); "key" reloads the list when another course is opened */}
+            {/* admins see all grades read only (proposal §4), the key makes the list reload when another course is opened */}
             <AssignmentsSection key={selected.id} course={selected} me={me} />
           </div>
         </div>
@@ -150,7 +150,7 @@ function CoursesAdmin({ me }) {
   );
 }
 
-// A list of people on a course, each with a "Remove" button
+// list of people on a course, each one has a remove button
 function PeopleList({ people, onRemove }) {
   if (people.length === 0) {
     return <p className="text-muted small">Nobody yet.</p>;
@@ -171,9 +171,9 @@ function PeopleList({ people, onRemove }) {
   );
 }
 
-// A drop-down list: choosing a person adds them straight away
+// drop down list, picking a person adds them straight away
 function AddPersonSelect({ label, choices, onAdd }) {
-  // Add the chosen person, then put the list back to its label
+  // add the picked person and then put the list back to its label
   function choose(event) {
     if (event.target.value) {
       onAdd(event.target.value);

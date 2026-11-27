@@ -3,14 +3,14 @@ import UsersAdmin from './UsersAdmin.jsx';
 import AuditLog from './AuditLog.jsx';
 import CoursesAdmin from './CoursesAdmin.jsx';
 
-// The admin tabs: their key and the text on the tab
+// the admin tabs, each one has a key and the text shown on it
 const TABS = [
   { key: 'users', label: 'Users' },
   { key: 'courses', label: 'Courses' },
   { key: 'audit', label: 'Audit log' },
 ];
 
-// Admin dashboard: three tabs, "Users", "Courses" and "Audit log"
+// admin dashboard with 3 tabs: users, courses and audit log
 function AdminPage({ me }) {
   const [tab, setTab] = useState('users');
 

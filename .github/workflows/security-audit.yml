@@ -1,5 +1,5 @@
-# 🔒 SECURITY 7.4.5 — Check every push for packages with known vulnerabilities (OWASP A06)
-# The check fails (red ❌ on GitHub) if any package has a "high" or "critical" vulnerability.
+# security 7.4.5: checks every push for packages with known vulnerabilities (OWASP A06)
+# the check fails (red on github) if any package has a "high" or "critical" vulnerability
 name: Security audit
 
 on:

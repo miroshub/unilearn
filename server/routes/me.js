@@ -1,5 +1,5 @@
-// "Who am I?" — tells the React app the signed-in user's name and role,
-// and lets every user download all the personal data UniLearn holds about them (GDPR, D22).
+// "who am i?": tells the react app the signed in user's name and role,
+// and lets every user download all the personal data unilearn has about them (GDPR, D22)
 const express = require('express');
 const { Course, Enrollment, Submission, Grade } = require('../models');
 const { requireSignIn } = require('../middleware/auth');
@@ -12,9 +12,9 @@ router.get('/', requireSignIn, (req, res) => {
   res.json({ id: req.user.id, name: req.user.name, role: req.user.role });
 });
 
-// 🔒 SECURITY 7.3.5 — GDPR right of access: "Download my data" (OWASP A01, D22)
-// GET /api/me/data. Every search uses req.user (from the sign-in check), never an ID from the browser,
-// so a user can only ever download their OWN data. PDF bytes are left out (students download those per assignment).
+// security 7.3.5: GDPR right of access, "download my data" (OWASP A01, D22)
+// GET /api/me/data. every search uses req.user (from the sign in check) and never an id from the browser,
+// so a user can only ever download their own data. PDF bytes are left out (students download those per assignment)
 router.get('/data', requireSignIn, async (req, res) => {
   const user = req.user;
   const enrollments = await Enrollment.find({ studentId: user._id }).populate('courseId', 'code title term');

@@ -1,7 +1,7 @@
-// Weekly backup (SECURITY 7.3.6): copies every UniLearn collection into an ENCRYPTED folder on this PC.
-// Usage: npm run backup --prefix server
-// Output: <BACKUP_FOLDER or ~/unilearn-backups>/<date-time>/ with one .enc file per collection and a manifest.json.
-// Restore with scripts/restoreBackup.js (SETUP_GUIDE Part 9).
+// weekly backup (security 7.3.6): copies every unilearn collection into an encrypted folder on this pc
+// usage: npm run backup --prefix server
+// output: <BACKUP_FOLDER or ~/unilearn-backups>/<date-time>/ with one .enc file per collection and a manifest.json
+// restore it with scripts/restoreBackup.js (SETUP_GUIDE part 9)
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -10,10 +10,10 @@ const { connectToDatabase } = require('../db');
 const models = require('../models');
 const { fingerprint, getMasterKey, encryptFile } = require('../fileCrypto');
 
-// EJSON ("extended JSON") keeps MongoDB types like ObjectId, Date and Buffer, so a restore gives back exactly the same data
+// EJSON (extended json) keeps mongodb types like ObjectId, Date and Buffer so a restore gives back the exact same data
 const { EJSON } = mongoose.mongo.BSON;
 
-// Folder for this backup, named after the date and time, e.g. 2026-11-20T15-30-00
+// folder for this backup, named after the date and time, like 2026-11-20T15-30-00
 function makeBackupFolder() {
   const parent = process.env.BACKUP_FOLDER || path.join(os.homedir(), 'unilearn-backups');
   const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
@@ -22,10 +22,10 @@ function makeBackupFolder() {
   return folder;
 }
 
-// 🔒 SECURITY 7.3.6 — Backup of every collection, encrypted with AES-256-GCM before it is written to disk (OWASP A02)
-// A backup holds names, emails and grades. Each collection gets its own session key (same envelope
-// encryption as the PDFs, fileCrypto.js), so a copied or stolen backup folder is useless without the master key.
-// The manifest keeps a SHA-256 of each collection, so the restore can prove nothing was changed.
+// security 7.3.6: backup of every collection, encrypted with AES-256-GCM before its written to disk (OWASP A02)
+// a backup has names, emails and grades in it. each collection gets its own session key (the same envelope
+// encryption as the PDFs in fileCrypto.js) so a copied or stolen backup folder is useless without the master key
+// the manifest keeps a SHA-256 of each collection so the restore can prove nothing was changed
 async function backup() {
   getMasterKey();
   await connectToDatabase();
@@ -34,7 +34,7 @@ async function backup() {
 
   for (const Model of Object.values(models)) {
     const name = Model.collection.collectionName;
-    // Read the raw documents (including the encrypted PDF bytes that lists normally leave out)
+    // read the raw documents (including the encrypted PDF bytes that lists normally leave out)
     const documents = await mongoose.connection.db.collection(name).find().toArray();
     const plain = Buffer.from(EJSON.stringify(documents, { relaxed: false }));
     const { file, wrappedKey } = encryptFile(plain, name);

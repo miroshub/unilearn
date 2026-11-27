@@ -3,8 +3,8 @@ import { useAuth } from '@clerk/react';
 import { callApi, downloadFile } from './api.js';
 import Fingerprint from './Fingerprint.jsx';
 
-// Grade book for one assignment or exam: every enrolled student, their work and their score.
-// Instructors can download work and enter scores; admins only read (the server refuses their changes anyway).
+// grade book for one assignment or exam: every enrolled student, their work and their score
+// instructors can download work and put in scores, admins can only read (the server refuses their changes anyway)
 function GradeBook({ courseId, assignment, me }) {
   const { getToken } = useAuth();
   const [rows, setRows] = useState(null);
@@ -12,7 +12,7 @@ function GradeBook({ courseId, assignment, me }) {
   const address = `/api/courses/${courseId}/assignments/${assignment.id}/grades`;
   const canGrade = me.role === 'instructor';
 
-  // Load the grade book from the server
+  // load the grade book from the server
   const loadRows = useCallback(async () => {
     setRows(await callApi(getToken, address));
   }, [getToken, address]);
@@ -21,7 +21,7 @@ function GradeBook({ courseId, assignment, me }) {
     loadRows().catch((err) => setMessage({ type: 'danger', text: err.message }));
   }, [loadRows]);
 
-  // Save one student's score, then reload so the table shows what the server stored
+  // save one student's score and reload so the table shows what the server actually saved
   async function saveScore(event, row) {
     event.preventDefault();
     const score = Number(new FormData(event.target).get('score'));
@@ -35,7 +35,7 @@ function GradeBook({ courseId, assignment, me }) {
     }
   }
 
-  // Download one student's PDF (instructor only; the server checks again)
+  // download one student's PDF (instructor only, the server checks again)
   function download(row) {
     const submissionsAddress = `/api/courses/${courseId}/assignments/${assignment.id}/submissions`;
     downloadFile(getToken, `${submissionsAddress}/${row.submissionId}/file`, `${assignment.title} - ${row.studentName}.pdf`)
@@ -49,7 +49,7 @@ function GradeBook({ courseId, assignment, me }) {
   return (
     <div>
       {message && <div className={`alert alert-${message.type} py-1 small`}>{message.text}</div>}
-      {/* 🔒 SECURITY 7.1.5 — Admins get a read-only table, for clarity; the server refuses an admin's grade change anyway (OWASP A01) */}
+      {/* security 7.1.5: admins get a read only table just for clarity, the server refuses an admin changing a grade anyway (OWASP A01) */}
       {!canGrade && <div className="text-muted small mb-1">Read only: grades are given by the course's instructor.</div>}
       {rows.length === 0 ? <div className="text-muted small">No students enrolled.</div> : (
         <table className="table table-sm mb-0">
@@ -57,7 +57,7 @@ function GradeBook({ courseId, assignment, me }) {
             <tr><th>Student</th>{assignment.type === 'assignment' && <th>Submitted</th>}<th>Score (out of {assignment.maxScore})</th></tr>
           </thead>
           <tbody>
-            {/* 🔒 SECURITY 7.1.1 — Names shown as plain text by React, never as HTML (OWASP A03) */}
+            {/* security 7.1.1: react shows names as plain text, never as html (OWASP A03) */}
             {rows.map((row) => (
               <tr key={row.studentId}>
                 <td>
@@ -85,7 +85,7 @@ function GradeBook({ courseId, assignment, me }) {
                   ) : (
                     <span>{row.score ?? '—'}</span>
                   )}
-                  {/* The server re-checks UniLearn's digital signature on every grade it shows (7.3.8) */}
+                  {/* the server checks the unilearn digital signature again on every grade it shows (7.3.8) */}
                   {row.signatureValid === true && <small className="text-success">✔ signed</small>}
                   {row.signatureValid === false && <small className="text-danger">⚠ signature invalid: changed outside UniLearn</small>}
                 </td>

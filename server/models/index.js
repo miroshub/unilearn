@@ -1,4 +1,4 @@
-// All UniLearn models in one place: the 7 collections from proposal §5, plus materials (D19).
+// all the unilearn models in one place: the 7 collections from proposal §5 plus materials (D19)
 const User = require('./User');
 const Course = require('./Course');
 const Enrollment = require('./Enrollment');

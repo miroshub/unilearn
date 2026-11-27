@@ -4,16 +4,16 @@ import { callApi } from './api.js';
 
 const EMPTY_FORM = { name: '', email: '', role: 'student', studentNumber: '' };
 
-// Admin: invite form on top, list of all users below with role and status controls
+// admin: invite form at the top and the list of all users under it with role and status controls
 function UsersAdmin({ me }) {
   const { getToken } = useAuth();
   const [users, setUsers] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
   const [message, setMessage] = useState(null);
-  // The user whose name and email are being corrected right now: { id, name, email }, or null
+  // the user whose name and email are being fixed right now: { id, name, email } or null
   const [editing, setEditing] = useState(null);
 
-  // Load the user list from the server
+  // load the user list from the server
   const loadUsers = useCallback(async () => {
     setUsers(await callApi(getToken, '/api/users'));
   }, [getToken]);
@@ -22,7 +22,7 @@ function UsersAdmin({ me }) {
     loadUsers().catch((err) => setMessage({ type: 'danger', text: err.message }));
   }, [loadUsers]);
 
-  // Run one admin action, show the result, then reload the list. Returns true if it worked.
+  // run one admin action, show the result and reload the list. returns true if it worked
   async function runAction(action, successText) {
     setMessage(null);
     try {
@@ -36,7 +36,7 @@ function UsersAdmin({ me }) {
     }
   }
 
-  // Send the invite form to the server (student number only for students)
+  // send the invite form to the server (student number only for students)
   async function inviteUser(event) {
     event.preventDefault();
     const body = { name: form.name, email: form.email, role: form.role };
@@ -49,22 +49,22 @@ function UsersAdmin({ me }) {
     }
   }
 
-  // Give a user another role
+  // give a user a different role
   function changeRole(user, role) {
     runAction(() => callApi(getToken, `/api/users/${user.id}/role`, 'PATCH', { role }), `${user.name} is now ${role}.`);
   }
 
-  // Disable an account, or enable it again
+  // disable an account or enable it again
   function changeStatus(user, status) {
     runAction(() => callApi(getToken, `/api/users/${user.id}/status`, 'PATCH', { status }), `${user.name} is now ${status}.`);
   }
 
-  // Update one field of the invite form as the admin types
+  // update one field of the invite form while the admin types
   function updateForm(event) {
     setForm({ ...form, [event.target.name]: event.target.value });
   }
 
-  // GDPR correction: send the edited name and email, then close the edit row
+  // GDPR correction: send the edited name and email then close the edit row
   async function saveCorrection(event) {
     event.preventDefault();
     const worked = await runAction(
@@ -75,7 +75,7 @@ function UsersAdmin({ me }) {
     }
   }
 
-  // GDPR erasure: anonymise a disabled account, after a clear warning (it cannot be undone)
+  // GDPR erasure: anonymise a disabled account after a clear warning (it cant be undone)
   function anonymise(user) {
     const sure = window.confirm(`Anonymise ${user.name}?\n\nTheir name, email, sign-in account and PDFs are removed for good. `
       + 'Grades are kept under an anonymous ID. This cannot be undone.');
@@ -119,7 +119,7 @@ function UsersAdmin({ me }) {
           <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Signed up</th><th></th></tr>
         </thead>
         <tbody>
-          {/* 🔒 SECURITY 7.1.1 — Names and emails shown as plain text by React, never as HTML (OWASP A03) */}
+          {/* security 7.1.1: react shows names and emails as plain text, never as html (OWASP A03) */}
           {users.map((user) => editing?.id === user.id ? (
             <tr key={user.id}>
               <td>
@@ -142,7 +142,7 @@ function UsersAdmin({ me }) {
               <td>{user.name}{user.studentNumber && <small className="text-muted"> ({user.studentNumber})</small>}</td>
               <td>{user.email}</td>
               <td>
-                {/* 🔒 SECURITY 7.1.5 — Own row and anonymised rows have no controls, for clarity only; the server refuses these changes too (OWASP A01) */}
+                {/* security 7.1.5: your own row and anonymised rows have no controls just for clarity, the server refuses these changes too (OWASP A01) */}
                 {user.id === me.id || user.anonymised ? user.role : (
                   <select className="form-select form-select-sm" value={user.role} onChange={(event) => changeRole(user, event.target.value)}>
                     <option value="student">student</option>
@@ -161,7 +161,7 @@ function UsersAdmin({ me }) {
                       : <button className="btn btn-sm btn-outline-success me-1" onClick={() => changeStatus(user, 'active')}>Enable</button>}
                     <button className="btn btn-sm btn-outline-secondary me-1"
                       onClick={() => setEditing({ id: user.id, name: user.name, email: user.email })}>Correct</button>
-                    {/* GDPR erasure is only offered for disabled accounts (the server checks this too) */}
+                    {/* GDPR erasure is only shown for disabled accounts (the server checks this too) */}
                     {user.status === 'disabled' && (
                       <button className="btn btn-sm btn-danger" onClick={() => anonymise(user)}>Anonymise</button>
                     )}
