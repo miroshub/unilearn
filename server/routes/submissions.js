@@ -36,6 +36,10 @@ async function checkCanSubmit(req, res, next) {
 
 // a student uploads or replaces their PDF before the deadline
 router.put('/mine', requireRole('student'), checkCanSubmit, receivePdf, allowFields(), async (req, res) => {
+  // check again in case the work was graded while the file was uploading
+  if (await Grade.exists({ studentId: req.user._id, assignmentId: req.assignment._id })) {
+    return refuse(req, res, 409, 'LOCKED', 'This work has been graded and is locked.');
+  }
   // the student id comes from the signed in user
   let submission = await Submission.findOne({ assignmentId: req.assignment._id, studentId: req.user._id });
   const isFirstUpload = !submission;
