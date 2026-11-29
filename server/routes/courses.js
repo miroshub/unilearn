@@ -122,6 +122,10 @@ router.post('/:id/instructors', requireRole('admin'), allowFields('instructorId'
   if (!instructor) {
     return res.status(400).json({ error: 'Choose an active instructor.' });
   }
+  // a student of this course cannot also teach it
+  if (await Enrollment.exists({ courseId: course._id, studentId: instructor._id })) {
+    return res.status(400).json({ error: 'This user is already enrolled as a student in this course.' });
+  }
   // only adds the id if it is not there already
   course.instructorIds.addToSet(instructor._id);
   await course.save();

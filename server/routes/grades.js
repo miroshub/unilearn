@@ -1,7 +1,7 @@
 // grades for one assignment where instructors grade and admins only read
 const express = require('express');
 const { Enrollment, Submission, Grade } = require('../models');
-const { requireSignIn, requireRole } = require('../middleware/auth');
+const { requireSignIn, requireRole, refuse } = require('../middleware/auth');
 const { allowFields } = require('../middleware/validate');
 const { requireOwnCourse, requireCourseAssignment } = require('../access');
 const { writeAuditLog } = require('../audit');
@@ -70,6 +70,10 @@ router.put('/:studentId', requireRole('instructor'), allowFields('score'), async
     return res.status(404).json({ error: 'Not found' });
   }
   const student = enrollment.studentId;
+  // nobody can grade their own work
+  if (student._id.equals(req.user._id)) {
+    return refuse(req, res, 403, 'OWN_WORK', 'You cannot grade yourself.');
+  }
 
   // an assignment needs a submitted PDF before it is graded
   if (req.assignment.type === 'assignment'

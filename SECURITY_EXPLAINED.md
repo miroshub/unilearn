@@ -187,7 +187,7 @@ function signText(text) {
     .toString('base64');
 }
 ```
-`server/routes/grades.js:92`
+`server/routes/grades.js:96`
 ```js
 grade.signature = signText(gradeText(grade));
 ```

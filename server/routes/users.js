@@ -1,7 +1,7 @@
 // admin user management
 const express = require('express');
 const { clerkClient } = require('@clerk/express');
-const { User, Submission } = require('../models');
+const { User, Submission, Enrollment, Course } = require('../models');
 const { requireSignIn, requireRole } = require('../middleware/auth');
 const { allowFields } = require('../middleware/validate');
 const { writeAuditLog } = require('../audit');
@@ -121,6 +121,14 @@ router.patch('/:id/role', allowFields('role'), async (req, res) => {
   const oldRole = user.role;
   if (req.body.role === oldRole) {
     return res.json(toPublicUser(user));
+  }
+  // a student still in courses must be removed from them first
+  if (oldRole === 'student' && await Enrollment.exists({ studentId: user._id })) {
+    return res.status(409).json({ error: 'Remove this student from their courses first.' });
+  }
+  // an instructor still teaching must be removed from their courses first
+  if (oldRole === 'instructor' && await Course.exists({ instructorIds: user._id })) {
+    return res.status(409).json({ error: 'Remove this instructor from their courses first.' });
   }
   user.role = req.body.role;
   // only the three roles are accepted
