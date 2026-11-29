@@ -4,6 +4,7 @@ const { Course, Enrollment, User } = require('../models');
 const { requireSignIn, requireRole, refuse } = require('../middleware/auth');
 const { allowFields } = require('../middleware/validate');
 const { canSeeCourse } = require('../access');
+const { writeAuditLog } = require('../audit');
 const { logInfo } = require('../logger');
 
 const router = express.Router();
@@ -44,6 +45,11 @@ async function findCourse(req, res) {
     res.status(404).json({ error: 'Not found' });
   }
   return course;
+}
+
+// how a course is named in the audit log
+function courseTarget(course) {
+  return `courses/${course.id} (${course.code})`.slice(0, 200);
 }
 
 // find an active user with this role
@@ -129,6 +135,8 @@ router.post('/:id/instructors', requireRole('admin'), allowFields('instructorId'
   // only adds the id if it is not there already
   course.instructorIds.addToSet(instructor._id);
   await course.save();
+  // who teaches a course decides who can grade so it goes in the audit log
+  await writeAuditLog(req.user, 'instructor.add', courseTarget(course), null, { instructorId: instructor.id });
   logInfo('Instructor assigned', { actorId: req.user.id, courseId: course.id, instructorId: instructor.id });
   await sendCourseDetail(req, res, course);
 });
@@ -141,6 +149,7 @@ router.delete('/:id/instructors/:userId', requireRole('admin'), async (req, res)
   }
   course.instructorIds.pull(req.params.userId);
   await course.save();
+  await writeAuditLog(req.user, 'instructor.remove', courseTarget(course), { instructorId: req.params.userId }, null);
   logInfo('Instructor removed', { actorId: req.user.id, courseId: course.id, instructorId: req.params.userId });
   await sendCourseDetail(req, res, course);
 });
@@ -157,6 +166,8 @@ router.post('/:id/enrollments', requireRole('admin'), allowFields('studentId'), 
   }
   // a second enrolment is refused
   await Enrollment.create({ studentId: student._id, courseId: course._id });
+  // who is enrolled decides whose work can be graded so it goes in the audit log
+  await writeAuditLog(req.user, 'enrollment.add', courseTarget(course), null, { studentId: student.id });
   logInfo('Student enrolled', { actorId: req.user.id, courseId: course.id, studentId: student.id });
   res.status(201);
   await sendCourseDetail(req, res, course);
@@ -172,6 +183,7 @@ router.delete('/:id/enrollments/:studentId', requireRole('admin'), async (req, r
   if (result.deletedCount === 0) {
     return res.status(404).json({ error: 'Not found' });
   }
+  await writeAuditLog(req.user, 'enrollment.remove', courseTarget(course), { studentId: req.params.studentId }, null);
   logInfo('Student unenrolled', { actorId: req.user.id, courseId: course.id, studentId: req.params.studentId });
   await sendCourseDetail(req, res, course);
 });
