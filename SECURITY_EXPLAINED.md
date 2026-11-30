@@ -17,8 +17,13 @@
 | 7.1.2 | HTTPS: TLS 1.2+, X.509 certificates, ECDHE session keys | Eavesdropping, fake website (man-in-the-middle) | Cloudflare + Render (SETUP_GUIDE 7.5) |
 | 7.3.3 | Atlas TLS + disk encryption | Reading data on the wire or from stolen disks | `server/db.js:19` |
 | — | Passwords stored as hashes by Clerk, never by us | Password theft from our database | Clerk (D3) |
+| 7.2.2 🧪 | Exam answers never leave the server | Reading the correct answers in DevTools | `server/exam.js:55`, `server/models/Assignment.js:21` |
+| 7.2.6 🧪 | Exam time limit on the server clock | Changing the PC clock or handing in late | `server/routes/exams.js:72`, `server/routes/exams.js:114` |
+| 7.2.2 🧪 | One exam attempt, even with parallel clicks | Retaking the exam, double hand-in race | `server/routes/exams.js:85`, `server/routes/exams.js:125` |
+| 7.2.3, 7.2.6 🧪 | Strict checks on questions and answers | Fake fields, out-of-range answers, injection | `server/exam.js:27`, `server/exam.js:60` |
+| 7.2.2, 7.6.1 🧪 | Exam marks become grades only through the instructor | A student writing their own grade; quiet paper changes | `server/routes/exams.js:136`, `server/routes/exams.js:59` |
 
-➕ = extra, beyond the proposal (DECISIONS D38, D40).
+➕ = extra, beyond the proposal (DECISIONS D38, D40). 🧪 = only on the `exam-feature` branch (DECISIONS D45).
 
 ---
 
@@ -317,3 +322,186 @@ Someone on the same Wi-Fi reads grades or steals session tokens, or sets up a fa
 5. **No master-key rotation script yet.** With session keys it would only need a re-wrap.
 6. **Only the PDFs are app-encrypted.** Names, emails and grades rely on Atlas encryption + access control (grades are signed, not encrypted).
 7. **Development Clerk instance (D17).**
+
+---
+
+# Part E — Online exams (🧪 `exam-feature` branch only, DECISIONS D45)
+
+An exam can now be taken **online**: the instructor writes multiple-choice questions and a time limit, students answer in the browser, and the **server** marks them. The instructor then saves the mark as the grade. Exams without questions still work the old way (score typed in by hand, D20).
+
+## E1. Correct answers never leave the server (7.2.2)
+
+### 🎯 What
+The correct answer of each question (`correctIndex`) is only ever sent to the **course's instructor**. Students get the question text and options, nothing else.
+
+### 😈 The attack
+A student opens DevTools → **Network** while sitting the exam and reads the answers in the JSON the server sent.
+
+### 🛡️ How my code stops it
+1. The questions are `select: false` in the model, so a normal query never even loads them.
+2. Only the exam router loads them, and only the instructor's route sends them whole.
+3. The student's paper is built by `questionsForStudent`, which copies **only** `text` and `options`. The answers are not hidden in the browser: they were never sent.
+4. The student's list doesn't include questions either, and the score is **not** returned on hand-in.
+
+### 📍 Where
+`server/exam.js:55`
+```js
+// the questions without the correct answers so students never receive them
+function questionsForStudent(questions) {
+  return questions.map((question) => ({ text: question.text, options: question.options }));
+}
+```
+
+### 🗣️ Say this in the discussion
+"Hiding something in React is not security, because the browser has the data. So I never send the answers at all: the student's copy is built by a function that copies only the text and the options, and the model doesn't even load the questions unless a route asks for them."
+
+---
+
+## E2. Time limit on the server clock (7.2.6)
+
+### 🎯 What
+The exam opens at its start time and closes `durationMinutes` later, **for everyone**, by the server's clock. Late answers are refused, with 30 seconds of grace for the network.
+
+### 😈 The attack
+- Change the computer's clock, or stop the countdown in DevTools, to get more time.
+- Send the answers with Postman after the time is up.
+- Open the paper early to see the questions.
+
+### 🛡️ How my code stops it
+1. `start` refuses before the start time (`EXAM_NOT_OPEN`) and after the end (`EXAM_CLOSED`).
+2. `submit` refuses after end + 30 s (`TIME_UP`), and the answers are not saved.
+3. The browser countdown starts from `secondsLeft` sent by the server, so a wrong PC clock changes nothing. It only displays the time.
+4. The questions are locked once the exam opens (`EXAM_LOCKED`), so the paper can't change under the students.
+
+### 📍 Where
+`server/routes/exams.js:114`
+```js
+// late answers are refused by the server clock with a short grace for the network
+if (Date.now() > examEndsAt(exam).getTime() + SUBMIT_GRACE_MS) {
+  return refuse(req, res, 403, 'TIME_UP', 'The time is up, so these answers were not accepted.');
+}
+```
+
+### 🗣️ Say this in the discussion
+"The countdown in the browser is just a display. The real deadline is checked on the server with `Date.now()`, the same way as the assignment deadline. Changing your clock or calling the API directly doesn't help."
+
+---
+
+## E3. One attempt only, even with parallel clicks (7.2.2)
+
+### 🎯 What
+Each student gets **one** attempt per exam. Opening the paper again (after closing the tab) reopens the **same** attempt with the same end time. Handing in happens once.
+
+### 😈 The attack
+- Hand in, see how it went, and start again.
+- Fire three hand-ins at the same moment (race condition) so two get through.
+- Hand in for another student.
+
+### 🛡️ How my code stops it
+1. A **unique index** on `{ assignmentId, studentId }` in `examAttempts`: the database itself refuses a second attempt.
+2. `start` uses an atomic upsert with `$setOnInsert`, so parallel starts still make one attempt and never reset `startedAt`.
+3. `submit` updates **only if `submittedAt` is still null** (one atomic step). Of three parallel hand-ins, exactly one succeeds; the others get `ALREADY_SUBMITTED`.
+4. The student ID always comes from the signed-in user (`req.user._id`), never from the request.
+
+### 📍 Where
+`server/routes/exams.js:125`
+```js
+// only an attempt not handed in yet is saved so two quick clicks cannot hand in twice
+const saved = await ExamAttempt.findOneAndUpdate(
+  { _id: attempt._id, submittedAt: null },
+  { $set: { answers, score, submittedAt: new Date() } },
+  { returnDocument: 'after' },
+);
+```
+
+### 🗣️ Say this in the discussion
+"Checking 'already submitted?' and then saving is two steps, so two requests can both pass the check. I made it one atomic database step: save only where `submittedAt` is still empty. My test sends three hand-ins at once, and only one is accepted."
+
+---
+
+## E4. Strict checks on questions and answers (7.2.3, 7.2.6, 7.3.4)
+
+### 🎯 What
+Every question the instructor sends, and every answer a student sends, is checked field by field before it's used.
+
+### 😈 The attack
+- Send `"score": 20` with the answers.
+- Send an answer like `9` or `-1` that isn't one of the options, or `{ "$gt": -1 }` to match anything.
+- Sneak extra fields into a question, or send 10,000 questions.
+
+### 🛡️ How my code stops it
+1. `allowFields('answers')`: any other field (like `score`) → 400.
+2. `areAnswersValid`: exactly one answer per question, each `null` or a whole number that is one of that question's options.
+3. `cleanQuestions`: 1–50 questions, exactly `text`, `options`, `correctIndex`, 2–6 non-empty options, `correctIndex` pointing at one of them.
+4. `$` keys are already blocked for every request (`rejectOperatorKeys`), and the schemas are `strict: 'throw'`.
+
+### 📍 Where
+`server/exam.js:60`
+```js
+// true if there is one answer per question and each is empty or one of the options
+function areAnswersValid(answers, questions) {
+  return Array.isArray(answers) && answers.length === questions.length
+    && answers.every((answer, index) => answer === null
+      || (Number.isInteger(answer) && answer >= 0 && answer < questions[index].options.length));
+}
+```
+
+### 🗣️ Say this in the discussion
+"The score is never taken from the student. The server only accepts a list of option numbers, checks each one is a real option, and works out the score itself."
+
+---
+
+## E5. The grade still comes from the instructor (7.2.2, 7.6.1, 7.3.8)
+
+### 🎯 What
+The server's mark is saved on the attempt, **not** as a grade. The instructor sees it in the grade book ("Auto mark 15"), the score box is pre-filled, and they press **Save**. Only then does it become a grade: signed, audit-logged and visible to the student.
+
+### 😈 The attack
+- A student action writing straight into `grades`.
+- An instructor quietly changing the questions or answer key.
+
+### 🛡️ How my code stops it
+1. Students can't reach `grades` at all; the exam routes never write a grade.
+2. The grade goes through the existing grade route: instructor of this course only, admins read-only, RSA-PSS signature, `grade.create`/`grade.change` audit entry.
+3. Saving questions writes an `exam.questions.set` audit entry (question count and time limit, before → after).
+4. Admins have no access to the exam routes and don't see the auto marks (they see grades only).
+
+### 📍 Where
+`server/routes/exams.js:59`
+```js
+// changes to an exam paper go in the audit log
+const target = `assignments/${exam.id} (${exam.title})`.slice(0, 200);
+await writeAuditLog(req.user, 'exam.questions.set', target, before, { questionCount: questions.length, durationMinutes });
+```
+
+### 🗣️ Say this in the discussion
+"Auto-marking doesn't bypass separation of duties. A grade in UniLearn always has a real person in `gradedBy`, is signed, and is in the audit log. The exam only suggests the mark."
+
+---
+
+## E6. Likely examiner questions (exams)
+
+1. **Can a student see the answers in DevTools?** No. They are never sent to students (E1); the model doesn't even load them by default.
+2. **What if the student changes their computer's clock?** Nothing happens: start and hand-in are checked with the server's clock (E2).
+3. **What if they close the tab?** Opening it again resumes the same attempt with the same end time. Their unsent answers are lost (limitation 2).
+4. **Can they hand in twice by double-clicking or with a script?** No. It's one atomic update plus a unique index (E3).
+5. **Why doesn't the server write the grade itself?** A grade needs a real person in `gradedBy`, and grading is the instructor's job (§4). The server suggests, the instructor confirms.
+6. **Why a new collection?** One attempt per student per exam is a clear record with its own unique index. It goes beyond proposal §5, recorded in D45.
+7. **Why can't the instructor edit questions during the exam?** Students would be answering different papers. The paper locks at the start time.
+
+## E7. Live demo script (exams, about 4 minutes)
+
+1. As the instructor, add an exam starting in 2 minutes → **Questions** → 3 questions, 5-minute limit → **Save exam**.
+2. As a student, show "Opens …". After the start, refresh and click **Start exam** → DevTools **Network** → the `start` response has no `correctIndex`.
+3. Answer 2 of 3 → **Hand in** → the response has no score.
+4. In the DevTools console, call `submit` again → `409 ALREADY_SUBMITTED`.
+5. As the instructor, **Grades** → "handed in, Auto mark …" → **Save** → the student sees the signed score.
+6. Admin → **Audit log** → `exam.questions.set` and `grade.create`.
+
+## E8. Honest limitations (exams)
+
+1. **No proctoring.** Students can use notes or another device; it's an open-book online test.
+2. **No autosave.** If the browser closes, the chosen answers are lost (the attempt and end time stay).
+3. **Multiple choice only.** No written answers.
+4. **Same order for everyone.** No question shuffling or question bank.
+5. **Fixed window.** A student who starts late gets less time, like arriving late to an exam hall. No per-student extensions.
