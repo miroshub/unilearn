@@ -1,6 +1,6 @@
 // tells the app who is signed in and lets users download their data
 const express = require('express');
-const { Course, Enrollment, Submission, Grade } = require('../models');
+const { Course, Enrollment, Submission, Grade, ExamAttempt } = require('../models');
 const { requireSignIn } = require('../middleware/auth');
 const { logInfo } = require('../logger');
 
@@ -18,6 +18,7 @@ router.get('/data', requireSignIn, async (req, res) => {
   const coursesTaught = await Course.find({ instructorIds: user._id });
   const submissions = await Submission.find({ studentId: user._id }).populate('assignmentId', 'title');
   const grades = await Grade.find({ studentId: user._id }).populate('assignmentId', 'title maxScore');
+  const examAttempts = await ExamAttempt.find({ studentId: user._id }).populate('assignmentId', 'title');
 
   logInfo('Personal data downloaded', { userId: user.id });
   res.json({
@@ -47,6 +48,12 @@ router.get('/data', requireSignIn, async (req, res) => {
       score: grade.score,
       maxScore: grade.assignmentId?.maxScore,
       gradedAt: grade.gradedAt,
+    })),
+    examAttempts: examAttempts.map((attempt) => ({
+      exam: attempt.assignmentId?.title,
+      startedAt: attempt.startedAt,
+      submittedAt: attempt.submittedAt,
+      answers: attempt.answers,
     })),
   });
 });

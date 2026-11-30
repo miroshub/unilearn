@@ -1,7 +1,7 @@
 // admin user management
 const express = require('express');
 const { clerkClient } = require('@clerk/express');
-const { User, Submission, Enrollment, Course } = require('../models');
+const { User, Submission, Enrollment, Course, ExamAttempt } = require('../models');
 const { requireSignIn, requireRole } = require('../middleware/auth');
 const { allowFields } = require('../middleware/validate');
 const { writeAuditLog } = require('../audit');
@@ -233,6 +233,8 @@ router.post('/:id/anonymise', async (req, res) => {
   }
   // delete their submissions
   const { deletedCount } = await Submission.deleteMany({ studentId: user._id });
+  // delete their exam answers
+  const attemptsRemoved = (await ExamAttempt.deleteMany({ studentId: user._id })).deletedCount;
   // replace every personal detail
   user.name = 'Anonymised user';
   user.email = `anonymised-${user.id}@anonymised.invalid`;
@@ -243,7 +245,7 @@ router.post('/:id/anonymise', async (req, res) => {
 
   // logged without the old name or email
   await writeAuditLog(req.user, 'account.anonymise', `users/${user.id}`,
-    { status: 'disabled' }, { anonymised: true, submissionsRemoved: deletedCount });
+    { status: 'disabled' }, { anonymised: true, submissionsRemoved: deletedCount, examAttemptsRemoved: attemptsRemoved });
   logInfo('Account anonymised', { actorId: req.user.id, userId: user.id });
   res.json(toPublicUser(user));
 });
