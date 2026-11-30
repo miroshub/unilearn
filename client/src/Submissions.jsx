@@ -3,9 +3,10 @@ import { useAuth } from '@clerk/react';
 import { callApi, downloadFile, sha256Of, MAX_PDF_BYTES } from './api.js';
 import Fingerprint from './Fingerprint.jsx';
 import SignedReceipt from './SignedReceipt.jsx';
+import { ExamStatus } from './Exam.jsx';
 
 // student view of their own work for one assignment
-export function MyWork({ courseId, assignment, onChange }) {
+export function MyWork({ courseId, assignment, onChange, onTakeExam }) {
   const { getToken } = useAuth();
   const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -59,6 +60,9 @@ export function MyWork({ courseId, assignment, onChange }) {
     </div>
   );
 
+  if (assignment.type === 'exam' && assignment.durationMinutes) {
+    return <ExamStatus assignment={assignment} myScore={myScore} onTakeExam={onTakeExam} />;
+  }
   if (assignment.type === 'exam') {
     return myScore || <small className="text-muted">No upload (score entered by instructor)</small>;
   }

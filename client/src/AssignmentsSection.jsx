@@ -3,14 +3,15 @@ import { useAuth } from '@clerk/react';
 import { callApi } from './api.js';
 import { MyWork } from './Submissions.jsx';
 import GradeBook from './GradeBook.jsx';
+import { ExamEditor, ExamPaper } from './Exam.jsx';
 
 // assignments and exams of one course with a grade book for each one
 function AssignmentsSection({ course, me }) {
   const { getToken } = useAuth();
   const [assignments, setAssignments] = useState([]);
   const [message, setMessage] = useState(null);
-  // the assignment whose grade book is open
-  const [openId, setOpenId] = useState(null);
+  // the assignment that is open and whether it shows grades questions or the exam paper
+  const [open, setOpen] = useState(null);
   const isStaff = me.role === 'instructor' || me.role === 'admin';
   const address = `/api/courses/${course.id}/assignments`;
 
@@ -22,6 +23,18 @@ function AssignmentsSection({ course, me }) {
   useEffect(() => {
     loadAssignments().catch((err) => setMessage({ type: 'danger', text: err.message }));
   }, [loadAssignments]);
+
+  // open a panel under an assignment or close it if it is already open
+  function togglePanel(assignmentId, view) {
+    const isOpen = open && open.id === assignmentId && open.view === view;
+    setOpen(isOpen ? null : { id: assignmentId, view });
+  }
+
+  // close the exam paper and reload so the new status shows
+  function closePaper() {
+    setOpen(null);
+    loadAssignments().catch((err) => setMessage({ type: 'danger', text: err.message }));
+  }
 
   // send the new assignment and reload the list
   async function createAssignment(event) {
@@ -63,7 +76,7 @@ function AssignmentsSection({ course, me }) {
             </select>
           </div>
           <div className="col-md-3">
-            <input className="form-control form-control-sm" name="dueAt" type="datetime-local" required title="Deadline (assignment) or date (exam)" />
+            <input className="form-control form-control-sm" name="dueAt" type="datetime-local" required title="Deadline (assignment) or start time (exam)" />
           </div>
           <div className="col-md-1">
             <input className="form-control form-control-sm" name="maxScore" type="number" min={1} max={1000} placeholder="Max" required />
@@ -85,21 +98,40 @@ function AssignmentsSection({ course, me }) {
               <Fragment key={assignment.id}>
                 <tr>
                   <td>{assignment.title}</td>
-                  <td><span className={`badge ${assignment.type === 'exam' ? 'bg-warning text-dark' : 'bg-info text-dark'}`}>{assignment.type}</span></td>
-                  <td>{new Date(assignment.dueAt).toLocaleString()}</td>
+                  <td>
+                    <span className={`badge ${assignment.type === 'exam' ? 'bg-warning text-dark' : 'bg-info text-dark'}`}>{assignment.type}</span>
+                    {assignment.durationMinutes && <small className="d-block text-muted">online</small>}
+                  </td>
+                  <td>
+                    {new Date(assignment.dueAt).toLocaleString()}
+                    {assignment.endsAt && <small className="d-block text-muted">until {new Date(assignment.endsAt).toLocaleString()}</small>}
+                  </td>
                   <td>{assignment.maxScore}</td>
                   <td>
-                    {me.role === 'student' && <MyWork courseId={course.id} assignment={assignment} onChange={loadAssignments} />}
+                    {me.role === 'student' && (
+                      <MyWork courseId={course.id} assignment={assignment} onChange={loadAssignments}
+                        onTakeExam={() => setOpen({ id: assignment.id, view: 'paper' })} />
+                    )}
                     {isStaff && (
-                      <button className="btn btn-sm btn-outline-secondary" onClick={() => setOpenId(openId === assignment.id ? null : assignment.id)}>
-                        {openId === assignment.id ? 'Hide grades' : 'Grades'}
+                      <button className="btn btn-sm btn-outline-secondary" onClick={() => togglePanel(assignment.id, 'grades')}>
+                        {open?.id === assignment.id && open.view === 'grades' ? 'Hide grades' : 'Grades'}
+                      </button>
+                    )}
+                    {/* only the instructor sets exam questions and the server checks again */}
+                    {me.role === 'instructor' && assignment.type === 'exam' && (
+                      <button className="btn btn-sm btn-outline-secondary ms-1" onClick={() => togglePanel(assignment.id, 'questions')}>
+                        {open?.id === assignment.id && open.view === 'questions' ? 'Hide questions' : 'Questions'}
                       </button>
                     )}
                   </td>
                 </tr>
-                {openId === assignment.id && (
+                {open?.id === assignment.id && (
                   <tr>
-                    <td colSpan={5}><GradeBook courseId={course.id} assignment={assignment} me={me} /></td>
+                    <td colSpan={5}>
+                      {open.view === 'grades' && <GradeBook courseId={course.id} assignment={assignment} me={me} />}
+                      {open.view === 'questions' && <ExamEditor courseId={course.id} assignment={assignment} onSaved={loadAssignments} />}
+                      {open.view === 'paper' && <ExamPaper courseId={course.id} assignment={assignment} onDone={closePaper} />}
+                    </td>
                   </tr>
                 )}
               </Fragment>

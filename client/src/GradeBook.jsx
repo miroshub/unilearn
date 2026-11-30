@@ -10,6 +10,8 @@ function GradeBook({ courseId, assignment, me }) {
   const [message, setMessage] = useState(null);
   const address = `/api/courses/${courseId}/assignments/${assignment.id}/grades`;
   const canGrade = me.role === 'instructor';
+  // the instructor sees the server marks of an online exam
+  const showExamMarks = canGrade && Boolean(assignment.durationMinutes);
 
   // load the grade book
   const loadRows = useCallback(async () => {
@@ -53,7 +55,12 @@ function GradeBook({ courseId, assignment, me }) {
       {rows.length === 0 ? <div className="text-muted small">No students enrolled.</div> : (
         <table className="table table-sm mb-0">
           <thead>
-            <tr><th>Student</th>{assignment.type === 'assignment' && <th>Submitted</th>}<th>Score (out of {assignment.maxScore})</th></tr>
+            <tr>
+              <th>Student</th>
+              {assignment.type === 'assignment' && <th>Submitted</th>}
+              {showExamMarks && <th>Online exam</th>}
+              <th>Score (out of {assignment.maxScore})</th>
+            </tr>
           </thead>
           <tbody>
             {/* react shows names as plain text so scripts cannot run */}
@@ -74,11 +81,17 @@ function GradeBook({ courseId, assignment, me }) {
                     )}
                   </td>
                 )}
+                {showExamMarks && (
+                  <td>
+                    <small>{row.examStatus ?? 'not started'}</small>
+                    {row.autoScore !== null && row.autoScore !== undefined && <small className="d-block">Auto mark {row.autoScore}</small>}
+                  </td>
+                )}
                 <td>
                   {canGrade && (assignment.type === 'exam' || row.submittedAt) ? (
                     <form className="d-flex gap-1" onSubmit={(event) => saveScore(event, row)}>
                       <input className="form-control form-control-sm" style={{ width: '6rem' }} name="score" type="number"
-                        min={0} max={assignment.maxScore} step="any" defaultValue={row.score ?? ''} required />
+                        min={0} max={assignment.maxScore} step="any" defaultValue={row.score ?? row.autoScore ?? ''} required />
                       <button className="btn btn-sm btn-outline-primary" type="submit">Save</button>
                     </form>
                   ) : (
