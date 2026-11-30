@@ -1,6 +1,6 @@
 // grades for one assignment where instructors grade and admins only read
 const express = require('express');
-const { Enrollment, Submission, Grade } = require('../models');
+const { Enrollment, Submission, Grade, ExamAttempt } = require('../models');
 const { requireSignIn, requireRole, refuse } = require('../middleware/auth');
 const { allowFields } = require('../middleware/validate');
 const { requireOwnCourse, requireCourseAssignment } = require('../access');
@@ -15,7 +15,7 @@ const router = express.Router({ mergeParams: true });
 router.use(requireSignIn, requireRole('admin', 'instructor'), requireOwnCourse, requireCourseAssignment);
 
 // one row of the grade book
-function toGradeRow(student, submission, grade, isInstructor) {
+function toGradeRow(student, submission, grade, isInstructor, attempt) {
   const row = {
     studentId: student.id,
     studentName: student.name,
@@ -31,6 +31,11 @@ function toGradeRow(student, submission, grade, isInstructor) {
     row.submissionId = submission.id;
     row.fileSha256 = submission.fileSha256;
   }
+  // only the instructor sees the online exam mark which they then save as the grade
+  if (isInstructor && attempt) {
+    row.examStatus = attempt.submittedAt ? 'handed in' : 'started';
+    row.autoScore = attempt.submittedAt ? attempt.score : null;
+  }
   return row;
 }
 
@@ -40,6 +45,7 @@ router.get('/', async (req, res) => {
   const submissions = await Submission.find({ assignmentId: req.assignment._id });
   const grades = await Grade.find({ assignmentId: req.assignment._id });
   const isInstructor = req.user.role === 'instructor';
+  const attempts = isInstructor ? await ExamAttempt.find({ assignmentId: req.assignment._id }) : [];
 
   const rows = enrollments
     .filter((enrollment) => enrollment.studentId)
@@ -47,7 +53,8 @@ router.get('/', async (req, res) => {
       const student = enrollment.studentId;
       const submission = submissions.find((item) => item.studentId.equals(student._id));
       const grade = grades.find((item) => item.studentId.equals(student._id));
-      return toGradeRow(student, submission, grade, isInstructor);
+      const attempt = attempts.find((item) => item.studentId.equals(student._id));
+      return toGradeRow(student, submission, grade, isInstructor, attempt);
     });
   rows.sort((a, b) => a.studentName.localeCompare(b.studentName));
   res.json(rows);

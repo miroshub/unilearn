@@ -19,6 +19,7 @@ const assignmentRoutes = require('./routes/assignments');
 const materialRoutes = require('./routes/materials');
 const submissionRoutes = require('./routes/submissions');
 const gradeRoutes = require('./routes/grades');
+const examRoutes = require('./routes/exams');
 const pkiRoutes = require('./routes/pki');
 
 const app = express();
@@ -60,6 +61,7 @@ app.use('/api/pki', pkiRoutes);
 // longer addresses first so only one router handles a request
 app.use('/api/courses/:courseId/assignments/:assignmentId/submissions', submissionRoutes);
 app.use('/api/courses/:courseId/assignments/:assignmentId/grades', gradeRoutes);
+app.use('/api/courses/:courseId/assignments/:assignmentId/exam', examRoutes);
 app.use('/api/courses/:courseId/assignments', assignmentRoutes);
 app.use('/api/courses/:courseId/materials', materialRoutes);
 app.use('/api/courses', courseRoutes);
