@@ -23,7 +23,7 @@
 | 7.2.3, 7.2.6 🧪 | Strict checks on questions and answers | Fake fields, out-of-range answers, injection | `server/exam.js:27`, `server/exam.js:60` |
 | 7.2.2, 7.6.1 🧪 | Exam marks become grades only through the instructor | A student writing their own grade; quiet paper changes | `server/routes/exams.js:136`, `server/routes/exams.js:59` |
 
-➕ = extra, beyond the proposal (DECISIONS D38, D40). 🧪 = only on the `exam-feature` branch (DECISIONS D45).
+➕ = extra, beyond the proposal (DECISIONS D38, D40). 🧪 = online exams, built on the `exam-feature` branch and merged into `main` on 2026-11-30 (DECISIONS D45).
 
 ---
 
@@ -325,7 +325,7 @@ Someone on the same Wi-Fi reads grades or steals session tokens, or sets up a fa
 
 ---
 
-# Part E — Online exams (🧪 `exam-feature` branch only, DECISIONS D45)
+# Part E — Online exams (🧪 DECISIONS D45)
 
 An exam can now be taken **online**: the instructor writes multiple-choice questions and a time limit, students answer in the browser, and the **server** marks them. The instructor then saves the mark as the grade. Exams without questions still work the old way (score typed in by hand, D20).
 
