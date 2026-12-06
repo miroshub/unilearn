@@ -13,9 +13,12 @@ function refuse(req, res, status, code, message) {
   return res.status(status).json({ error: message, code });
 }
 
-// true if the user has two step verification set up
+// true if the user set up an authenticator and used it in this sign in
 function hasSecondFactor(auth) {
-  return Array.isArray(auth.factorVerificationAge) && auth.factorVerificationAge[1] !== -1;
+  // an email code on a new device is not enough so the account must have two step verification turned on
+  const isMfaOn = String(auth.sessionClaims?.isMfa) === 'true';
+  const usedSecondFactor = Array.isArray(auth.factorVerificationAge) && auth.factorVerificationAge[1] !== -1;
+  return isMfaOn && usedSecondFactor;
 }
 
 // on first sign in link the invited user by their verified email
@@ -82,4 +85,4 @@ function requireRole(...allowedRoles) {
   };
 }
 
-module.exports = { readClerkSession, requireSignIn, requireRole, refuse };
+module.exports = { readClerkSession, requireSignIn, requireRole, refuse, hasSecondFactor };
