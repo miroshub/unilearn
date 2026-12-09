@@ -4,7 +4,7 @@ import { callApi } from './api.js';
 
 const EMPTY_FORM = { name: '', email: '', role: 'student', studentNumber: '' };
 
-// admin page to invite users and manage their role and status
+// admin page to invite users with a role and manage their status
 function UsersAdmin({ me }) {
   const { getToken } = useAuth();
   const [users, setUsers] = useState([]);
@@ -47,11 +47,6 @@ function UsersAdmin({ me }) {
     if (worked) {
       setForm(EMPTY_FORM);
     }
-  }
-
-  // change a user role
-  function changeRole(user, role) {
-    runAction(() => callApi(getToken, `/api/users/${user.id}/role`, 'PATCH', { role }), `${user.name} is now ${role}.`);
   }
 
   // disable or enable an account
@@ -141,16 +136,7 @@ function UsersAdmin({ me }) {
             <tr key={user.id} className={user.status === 'disabled' ? 'text-muted' : ''}>
               <td>{user.name}{user.studentNumber && <small className="text-muted"> ({user.studentNumber})</small>}</td>
               <td>{user.email}</td>
-              <td>
-                {/* no controls on your own row and the server refuses these changes anyway */}
-                {user.id === me.id || user.anonymised ? user.role : (
-                  <select className="form-select form-select-sm" value={user.role} onChange={(event) => changeRole(user, event.target.value)}>
-                    <option value="student">student</option>
-                    <option value="instructor">instructor</option>
-                    <option value="admin">admin</option>
-                  </select>
-                )}
-              </td>
+              <td>{user.role}</td>
               <td>{user.anonymised ? 'anonymised' : user.status}</td>
               <td>{user.hasSignedUp ? 'yes' : user.anonymised ? '—' : 'invited'}</td>
               <td className="text-nowrap">

@@ -1,7 +1,7 @@
 // admin user management
 const express = require('express');
 const { clerkClient } = require('@clerk/express');
-const { User, Submission, Enrollment, Course, ExamAttempt } = require('../models');
+const { User, Submission, ExamAttempt } = require('../models');
 const { requireSignIn, requireRole } = require('../middleware/auth');
 const { allowFields } = require('../middleware/validate');
 const { writeAuditLog } = require('../audit');
@@ -91,7 +91,7 @@ router.post('/', allowFields('name', 'email', 'role', 'studentNumber'), async (r
     return res.status(409).json({ error: 'A user with this email already exists.' });
   }
 
-  // the model checks the name role and lengths
+  // the role is set only here and the model checks it
   const user = await User.create({
     name,
     email,
@@ -110,33 +110,6 @@ router.post('/', allowFields('name', 'email', 'role', 'studentNumber'), async (r
   await writeAuditLog(req.user, 'account.create', `users/${user.id}`, null, { email: user.email, role: user.role });
   logInfo('User invited', { actorId: req.user.id, userId: user.id, role: user.role });
   res.status(201).json(toPublicUser(user));
-});
-
-// change a role
-router.patch('/:id/role', allowFields('role'), async (req, res) => {
-  const user = await findOtherUser(req, res);
-  if (!user) {
-    return;
-  }
-  const oldRole = user.role;
-  if (req.body.role === oldRole) {
-    return res.json(toPublicUser(user));
-  }
-  // a student still in courses must be removed from them first
-  if (oldRole === 'student' && await Enrollment.exists({ studentId: user._id })) {
-    return res.status(409).json({ error: 'Remove this student from their courses first.' });
-  }
-  // an instructor still teaching must be removed from their courses first
-  if (oldRole === 'instructor' && await Course.exists({ instructorIds: user._id })) {
-    return res.status(409).json({ error: 'Remove this instructor from their courses first.' });
-  }
-  user.role = req.body.role;
-  // only the three roles are accepted
-  await user.save();
-
-  // role changes go in the audit log
-  await writeAuditLog(req.user, 'role.change', `users/${user.id}`, { role: oldRole }, { role: user.role });
-  res.json(toPublicUser(user));
 });
 
 // disable or enable an account

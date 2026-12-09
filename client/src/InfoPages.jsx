@@ -24,7 +24,7 @@ export function PrivacyNotice() {
           <tr><td>Your courses (enrolments)</td><td>To show you only your own courses</td></tr>
           <tr><td>PDFs you hand in, with their date and SHA-256 fingerprint</td><td>So instructors can grade them and you can prove what you handed in</td></tr>
           <tr><td>Grades</td><td>Your academic record</td></tr>
-          <tr><td>Audit log of staff actions (roles, accounts, grades)</td><td>To show who changed what, if anything is ever disputed</td></tr>
+          <tr><td>Audit log of staff actions (accounts, courses, grades)</td><td>To show who changed what, if anything is ever disputed</td></tr>
           <tr><td>IP address and time of requests, in server logs</td><td>To detect and stop attacks</td></tr>
         </tbody>
       </table>
